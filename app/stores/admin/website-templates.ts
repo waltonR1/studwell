@@ -146,7 +146,13 @@ export const useAdminWebsiteTemplatesStore = defineStore('admin-website-template
         } catch (e) {
             if (seq !== sequence || generation !== session.generation) return null
             const message = request.operationMessage(e)
-            return message ? {status: 'error', message} : null
+            const failure = getAdminRequestFailure(e)
+            return message ? {
+                status: 'error',
+                message: failure?.code === 'INVALID_INPUT' && failure.fields?.length
+                    ? failure.fields.join('；')
+                    : message
+            } : null
         } finally {
             if (seq === sequence && generation === session.generation) saving.value = false
         }
