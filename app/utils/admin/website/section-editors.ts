@@ -22,11 +22,11 @@ export function editLocale<T>(localized:LocalizedSections,locale:SiteLocale,chan
  return next
 }
 
-export function editBannerImage(localized:LocalizedSections,locale:SiteLocale,index:number|null,mediaKey:string,mediaId:string|null,references:{path:string;identityPath:string;imagePath:string;defaults:Record<string,unknown>}):LocalizedSections{
+export function editBannerImage(localized:LocalizedSections,locale:SiteLocale,index:number|null,mediaKey:string,mediaId:string|null,references:{path:string;identityPath:string;imagePath:string;defaults:Record<string,unknown>},locales:readonly SiteLocale[]=siteLocales):LocalizedSections{
  if(index===null){
   const next=JSON.parse(JSON.stringify(localized)) as LocalizedSections
   const referenceDefaults=references.defaults
-  for(const language of siteLocales){
+  for(const language of locales){
    const topics=valueAt(next[language],references.path) as Array<Record<string,unknown>>
    if(!topics.some(topic=>valueAt(topic,references.identityPath)===mediaKey)){const item={...referenceDefaults};assignAt(item,references.identityPath,mediaKey);assignAt(item,references.imagePath,{mediaId:null});topics.push(item)}
   }
@@ -41,10 +41,10 @@ export function editBannerImage(localized:LocalizedSections,locale:SiteLocale,in
  })
 }
 
-export function editBannerMedia(localized:LocalizedSections,locale:SiteLocale,index:number|null,mediaKey:string,selection:{id:string;kind:'image'|'video'}|null,references:{path:string;identityPath:string;imagePath:string;defaults:Record<string,unknown>;videoPath:string}):LocalizedSections{
+export function editBannerMedia(localized:LocalizedSections,locale:SiteLocale,index:number|null,mediaKey:string,selection:{id:string;kind:'image'|'video'}|null,references:{path:string;identityPath:string;imagePath:string;defaults:Record<string,unknown>;videoPath:string},locales:readonly SiteLocale[]=siteLocales):LocalizedSections{
  const next=selection?.kind==='video'
   ? JSON.parse(JSON.stringify(localized)) as LocalizedSections
-  : editBannerImage(localized,locale,index,mediaKey,selection?.id??null,references)
+  : editBannerImage(localized,locale,index,mediaKey,selection?.id??null,references,locales)
  const mediaId=selection?.kind==='video'?selection.id:null
  if(valueAt(next[locale],references.videoPath+'.mediaId')!==mediaId)assignAt(next[locale],references.videoPath,{mediaId})
  return next

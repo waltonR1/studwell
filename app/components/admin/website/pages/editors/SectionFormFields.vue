@@ -53,38 +53,38 @@ function number(field:ValueField,value:string|number){emit('change',field,props.
 <template>
  <div class="section-form-fields">
   <template v-for="field in fields" :key="field.kind==='slot'?field.key:field.kind==='bannerImages'?'banner':field.path">
-   <CollectionTableField v-if="field.kind==='collection'&&field.presentation==='table'" :field="field" :base-path="basePath" :list-title="listTitle" :list-description="listDescription" :model-value="modelValue" :locale="locale" :definition="definition" :shared="shared" :config="config" :section-id="sectionId" :media-key="mediaKey" :banner-name="bannerName" :disabled="disabled" :readonly="readonly" @update:model-value="emit('replace',$event)" @update:media="(key,value)=>emit('media',key,value)" @validation="emit('validation',field.path,$event,true)">
+   <CollectionTableField v-if="field.kind==='collection'&&field.presentation==='table'" :field="field" :base-path="basePath" :list-title="listTitle" :list-description="listDescription" :model-value="modelValue" :locale="locale" :definition="definition" :shared="shared" :config="config" :locales="locales" :section-id="sectionId" :media-key="mediaKey" :banner-name="bannerName" :disabled="disabled" :readonly="readonly" @update:model-value="emit('replace',$event)" @update:media="(key,value)=>emit('media',key,value)" @validation="emit('validation',field.path,$event,true)">
     <template #editor="buffer">
-     <SectionFormFields :fields="buffer.row.fields" :base-path="buffer.row.base" :model-value="buffer.edit.localized" :locale="buffer.edit.locale" :definition="definition" :shared="buffer.shared" :config="config" :section-id="sectionId" :media-key="mediaKey" :banner-name="bannerName" :disabled="disabled||readonly" :readonly="readonly" @change="buffer.change" @list="buffer.list" @media="buffer.media" @banner="buffer.banner" @replace="buffer.replace" @validation="buffer.validation"/>
+     <SectionFormFields :fields="buffer.row.fields" :base-path="buffer.row.base" :model-value="buffer.edit.localized" :locale="buffer.edit.locale" :definition="definition" :shared="buffer.shared" :config="config" :locales="locales" :section-id="sectionId" :media-key="mediaKey" :banner-name="bannerName" :disabled="disabled||readonly" :readonly="readonly" @change="buffer.change" @list="buffer.list" @media="buffer.media" @banner="buffer.banner" @replace="buffer.replace" @validation="buffer.validation"/>
     </template>
    </CollectionTableField>
    <div v-else-if="field.kind==='collection'" class="section-form-collection">
     <div class="section-form-collection-heading"><strong>{{ field.label }}</strong><span class="admin-help">{{ rows(field).length }} 项</span></div>
     <p v-if="field.help" class="admin-help">{{ field.help }}</p>
-    <p v-if="!field.fixedRows" class="admin-help">增删和排序同步各语言；条目内的文字与图片按当前语言维护。</p>
-    <AdminCommonFeedback v-if="collectionStructureError(modelValue,collectionPath(field),field.identity)" tone="warning">{{ collectionStructureError(modelValue,collectionPath(field),field.identity) }}</AdminCommonFeedback>
+    <p v-if="!field.fixedRows" class="admin-help">增删和排序同步当前维护语言；条目内的文字与图片按当前语言维护。</p>
+    <AdminCommonFeedback v-if="collectionStructureError(modelValue,collectionPath(field),field.identity,locales)" tone="warning">{{ collectionStructureError(modelValue,collectionPath(field),field.identity,locales) }}</AdminCommonFeedback>
     <p v-if="!rows(field).length" class="admin-help">暂无{{ field.itemLabel }}</p>
     <div class="section-form-items">
     <details v-for="row in rows(field)" :key="row.key" class="section-form-item" :open="!!field.fixedRows||row.index===0">
      <summary><strong>{{ row.title }}</strong><span class="section-form-toggle"><span class="section-form-expand">展开</span><span class="section-form-collapse">收起</span><ChevronDown aria-hidden="true"/></span></summary>
      <div class="section-form-item-body">
       <AdminCommonRowActions v-if="!field.fixedRows&&!readonly">
-       <UButton class="admin-button" :disabled="disabled||row.index===0||!!collectionStructureError(modelValue,collectionPath(field),field.identity)" @click="emit('list',field,basePath,row.index,'up')">上移</UButton>
-       <UButton class="admin-button" :disabled="disabled||row.index===rows(field).length-1||!!collectionStructureError(modelValue,collectionPath(field),field.identity)" @click="emit('list',field,basePath,row.index,'down')">下移</UButton>
-       <UButton class="admin-button" data-tone="danger" :disabled="disabled||!!collectionStructureError(modelValue,collectionPath(field),field.identity)" @click="emit('list',field,basePath,row.index,'remove')">移除{{ field.itemLabel }}</UButton>
+       <UButton class="admin-button" :disabled="disabled||row.index===0||!!collectionStructureError(modelValue,collectionPath(field),field.identity,locales)" @click="emit('list',field,basePath,row.index,'up')">上移</UButton>
+       <UButton class="admin-button" :disabled="disabled||row.index===rows(field).length-1||!!collectionStructureError(modelValue,collectionPath(field),field.identity,locales)" @click="emit('list',field,basePath,row.index,'down')">下移</UButton>
+       <UButton class="admin-button" data-tone="danger" :disabled="disabled||!!collectionStructureError(modelValue,collectionPath(field),field.identity,locales)" @click="emit('list',field,basePath,row.index,'remove')">移除{{ field.itemLabel }}</UButton>
       </AdminCommonRowActions>
-      <SectionFormFields :fields="row.fields" :base-path="`${collectionPath(field)}.${row.index}`" :model-value="modelValue" :locale="locale" :definition="definition" :shared="shared" :config="config" :section-id="sectionId" :disabled="disabled" :readonly="readonly" @change="(field,base,value)=>emit('change',field,base,value)" @list="(field,base,index,action)=>emit('list',field,base,index,action)" @media="(key,value)=>emit('media',key,value)" @banner="(field,index,value)=>emit('banner',field,index,value)" @replace="emit('replace',$event)" @validation="(path,message,inDialog)=>emit('validation',path,message,inDialog)"/>
+      <SectionFormFields :fields="row.fields" :base-path="`${collectionPath(field)}.${row.index}`" :model-value="modelValue" :locale="locale" :definition="definition" :shared="shared" :config="config" :locales="locales" :section-id="sectionId" :disabled="disabled" :readonly="readonly" @change="(field,base,value)=>emit('change',field,base,value)" @list="(field,base,index,action)=>emit('list',field,base,index,action)" @media="(key,value)=>emit('media',key,value)" @banner="(field,index,value)=>emit('banner',field,index,value)" @replace="emit('replace',$event)" @validation="(path,message,inDialog)=>emit('validation',path,message,inDialog)"/>
      </div>
     </details>
     </div>
-    <UButton v-if="!field.fixedRows&&!readonly" class="admin-button section-form-add" :disabled="disabled||rows(field).length>=limit(field)||!!collectionStructureError(modelValue,collectionPath(field),field.identity)" @click="emit('list',field,basePath,-1,'add')">新增{{ field.itemLabel }}</UButton>
+    <UButton v-if="!field.fixedRows&&!readonly" class="admin-button section-form-add" :disabled="disabled||rows(field).length>=limit(field)||!!collectionStructureError(modelValue,collectionPath(field),field.identity,locales)" @click="emit('list',field,basePath,-1,'add')">新增{{ field.itemLabel }}</UButton>
    </div>
    <div v-else-if="field.kind==='slot'" class="section-form-media">
     <ImageMediaField v-if="definition.mediaSlots.find(slot=>slot.key===field.key)?.kind==='image'" :field="`${sectionId}-shared-${field.key}`" :label="field.label" :model-value="shared.media.find(slot=>slot.key===field.key)??{mediaId:null}" :image-preset="definition.mediaSlots.find(slot=>slot.key===field.key)?.imagePreset" :disabled="disabled||readonly" @update:model-value="emit('media',field.key,$event)"/>
     <VideoMediaField v-else :field="`${sectionId}-shared-${field.key}`" :label="field.label" :model-value="shared.media.find(slot=>slot.key===field.key)??{mediaId:null}" :image-preset="definition.mediaSlots.find(slot=>slot.key===field.key)?.imagePreset" :disabled="disabled||readonly" @update:model-value="emit('media',field.key,$event)"/>
     <p class="admin-help">此图片或视频各语言共用。</p>
    </div>
-   <BannerMediaField v-else-if="field.kind==='bannerImages'&&field.videoPath" :field="field" :model-value="modelValue" :locale="locale" :definition="definition" :shared="shared" :config="config" :section-id="sectionId" :media-key="mediaKey" :banner-name="bannerName" :disabled="disabled" :readonly="readonly" @replace="emit('replace',$event)"/>
+   <BannerMediaField v-else-if="field.kind==='bannerImages'&&field.videoPath" :field="field" :model-value="modelValue" :locale="locale" :definition="definition" :shared="shared" :config="config" :locales="locales" :section-id="sectionId" :media-key="mediaKey" :banner-name="bannerName" :disabled="disabled" :readonly="readonly" @replace="emit('replace',$event)"/>
    <div v-else-if="field.kind==='bannerImages'" class="section-form-media">
     <p class="admin-help">{{ bannerName?bannerName+'栏目的配图，按当前语言维护。':'按当前语言维护横幅配图。' }}</p>
     <AdminMediaPicker v-for="(topic,index) in topics(field)" :key="String(valueAt(topic,field.identityPath))" :field="`${sectionId}-${locale}-banner-${index}`" :label="topics(field).length===1?field.label:`${field.label} ${index+1}`" :model-value="topicImage(field,topic)" kind="image" :disabled="disabled" @update:model-value="emit('banner',field,index,$event)"/>

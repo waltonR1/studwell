@@ -51,7 +51,7 @@ watch(rows,()=>{
  if(resolvedField.value.tree.defaultExpanded!==true)collapsed.value=rootRows.value.map(row=>row.key)
  treeInitiallyCollapsed.value=true
 },{immediate:true})
-const structureError=computed(()=>collectionEditorStructureError(props.modelValue,resolvedField.value))
+const structureError=computed(()=>collectionEditorStructureError(props.modelValue,resolvedField.value,props.locales))
 const search=ref(''),visibility=ref('')
 const writable=computed(()=>!props.disabled&&!props.readonly)
 const visibleRows=computed(()=>rows.value.filter(row=>{
@@ -95,14 +95,14 @@ function changeCell(row:CollectionEditorRow,key:string,value:boolean|string){
   if(!props.field.columns?.some(column=>column.field===key&&column.editable)||!field.options?.some(option=>option.value===value))return
  }else if(field.kind!=='boolean'||typeof value!=='boolean')return
  try{
-  emit('update:modelValue',changeFormValue(props.modelValue,props.locale,field,row.base,value,row.identity))
+  emit('update:modelValue',changeFormValue(props.modelValue,props.locale,field,row.base,value,row.identity,props.locales))
   error.value=''
  }catch(cause){error.value=cause instanceof Error?cause.message:'条目更新失败。'}
 }
 function open(key:string|null,parent:string|null=null,level=0){
  if((key===null&&!writable.value)||(props.disabled&&!props.readonly))return
  try{
-  editor.value=beginCollectionEdit(props.modelValue,props.locale,props.definition,resolvedField.value,key,parent)
+  editor.value=beginCollectionEdit(props.modelValue,props.locale,props.definition,resolvedField.value,key,parent,props.locales)
   if(key===null){createLevel.value=level;createParentKey.value=parent??''}
   else if(editor.value.parent)collapsed.value=collapsed.value.filter(item=>item!==editor.value!.parent)
   sharedDraft.value=clone(props.shared);sharedBaseline=JSON.stringify(props.shared)
@@ -133,12 +133,12 @@ function applyLocal(key:string,operation:(value:LocalizedSections)=>LocalizedSec
  catch(cause){localErrors.value[key]=cause instanceof Error?cause.message:'请检查条目内容。'}
 }
 function change(field:ValueField,base:string,value:unknown){
- applyLocal(fieldPath(field,base),localized=>changeFormValue(localized,editor.value!.locale,field,base,value,activeRow.value?.identity))
+ applyLocal(fieldPath(field,base),localized=>changeFormValue(localized,editor.value!.locale,field,base,value,activeRow.value?.identity,props.locales))
 }
 async function list(field:CollectionField|ValueField,base:string,index:number,action:ListAction){
  if(!editor.value||!writable.value)return
  if(action==='remove'&&!await ask({title:'移除条目？',message:'移除此条目，确认弹窗后写入页面草稿。',confirmLabel:'移除',cancelLabel:'取消'}))return
- applyLocal(field.path,localized=>changeFormList(localized,editor.value!.locale,props.definition,field,base,index,action))
+ applyLocal(field.path,localized=>changeFormList(localized,editor.value!.locale,props.definition,field,base,index,action,props.locales))
 }
 function media(key:string,value:MediaSelection){
  if(!writable.value)return
@@ -147,14 +147,14 @@ function media(key:string,value:MediaSelection){
  if(slot)assignSharedImage(slot,value)
 }
 function banner(field:BannerImagesField,index:number|null,value:string|null){
- applyLocal('banner',localized=>editBannerImage(localized,editor.value!.locale,index,props.mediaKey??'banner',value,field))
+ applyLocal('banner',localized=>editBannerImage(localized,editor.value!.locale,index,props.mediaKey??'banner',value,field,props.locales))
 }
 function confirm(){
  if(!editor.value||!writable.value||localMessage.value)return
  try{
   if(sharedBaseline!==JSON.stringify(props.shared))throw new Error('页面媒体已变化，请重新打开条目。')
   const addedParent=editor.value.mode==='add'?editor.value.parent:null
-  const next=finishCollectionEdit(props.modelValue,editor.value,props.definition,resolvedField.value)
+  const next=finishCollectionEdit(props.modelValue,editor.value,props.definition,resolvedField.value,props.locales)
   emit('update:modelValue',next)
   for(const slot of sharedDraft.value.media)if(JSON.stringify(slot)!==JSON.stringify(props.shared.media.find(item=>item.key===slot.key)))emit('update:media',slot.key,slot)
   if(addedParent)collapsed.value=collapsed.value.filter(item=>item!==addedParent)
@@ -166,14 +166,14 @@ function replaceLocal(value:LocalizedSections){if(editor.value&&writable.value)e
 function childValidation(path:string,message:string){if(message)localErrors.value[path]=message;else delete localErrors.value[path]}
 async function remove(row:CollectionEditorRow){
  if(!writable.value||structureError.value)return
- const message=resolvedField.value.tree?'将移除此节点及其全部下级，并同步各语言；保存页面草稿后生效。':'将从各语言中移除此条目，保存页面草稿后生效。'
+ const message=resolvedField.value.tree?'将移除此节点及其全部下级，并同步当前维护语言；保存页面草稿后生效。':'将从当前维护语言中移除此条目，保存页面草稿后生效。'
  if(!await ask({title:`移除${row.itemLabel}？`,message,confirmLabel:'移除',cancelLabel:'取消'}))return
- try{emit('update:modelValue',removeCollectionRow(props.modelValue,props.locale,props.definition,resolvedField.value,row.key));error.value=''}
+ try{emit('update:modelValue',removeCollectionRow(props.modelValue,props.locale,props.definition,resolvedField.value,row.key,props.locales));error.value=''}
  catch(cause){error.value=cause instanceof Error?cause.message:'条目移除失败。'}
 }
 function move(row:CollectionEditorRow,direction:'up'|'down'){
  if(!writable.value||structureError.value)return
- try{emit('update:modelValue',moveCollectionRow(props.modelValue,props.locale,props.definition,resolvedField.value,row.key,direction));error.value=''}
+ try{emit('update:modelValue',moveCollectionRow(props.modelValue,props.locale,props.definition,resolvedField.value,row.key,direction,props.locales));error.value=''}
  catch(cause){error.value=cause instanceof Error?cause.message:'排序失败。'}
 }
 

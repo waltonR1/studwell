@@ -86,15 +86,15 @@ export function collectionEditorRows(localized:LocalizedSections,locale:SiteLoca
  return result
 }
 
-export function collectionEditorStructureError(localized:LocalizedSections,field:CollectionField):string{
- if(!field.tree)return collectionStructureError(localized,field.path,field.identity)
+export function collectionEditorStructureError(localized:LocalizedSections,field:CollectionField,locales:readonly SiteLocale[]=siteLocales):string{
+ if(!field.tree)return collectionStructureError(localized,field.path,field.identity,locales)
  try{
-  const signatures=siteLocales.map(locale=>JSON.stringify(collectionEditorRows(localized,locale,field).map(row=>[row.key,row.parent,row.index,row.level])))
-  return signatures.some(value=>value!==signatures[0])?'各语言的节点关系不一致，暂不能新增、删除、排序或调整上级；原有文字仍可维护。':''
+  const signatures=locales.map(locale=>JSON.stringify(collectionEditorRows(localized,locale,field).map(row=>[row.key,row.parent,row.index,row.level])))
+  return signatures.some(value=>value!==signatures[0])?'当前维护语言的节点关系不一致，暂不能新增、删除、排序或调整上级；原有文字仍可维护。':''
  }catch(cause){return cause instanceof Error?cause.message:'节点关系无法读取。'}
 }
-function requireStructure(localized:LocalizedSections,field:CollectionField){
- const error=collectionEditorStructureError(localized,field)
+function requireStructure(localized:LocalizedSections,field:CollectionField,locales:readonly SiteLocale[]=siteLocales){
+ const error=collectionEditorStructureError(localized,field,locales)
  if(error)throw new Error(error)
 }
 function findRow(localized:LocalizedSections,locale:SiteLocale,field:CollectionField,key:string){
@@ -102,22 +102,22 @@ function findRow(localized:LocalizedSections,locale:SiteLocale,field:CollectionF
  if(!row)throw new Error('条目已发生变化，请关闭弹窗后重新打开。')
  return row
 }
-function validateContent(localized:LocalizedSections,definition:SectionContentDefinition){
+function validateContent(localized:LocalizedSections,definition:SectionContentDefinition,locales:readonly SiteLocale[]=siteLocales){
  const schema=sectionContentSchema(definition.fields)
- for(const locale of siteLocales)if(!schema.safeParse(localized[locale]).success)throw new Error('条目内容不符合字段要求，请检查输入和层级上限。')
+ for(const locale of locales)if(!schema.safeParse(localized[locale]).success)throw new Error('条目内容不符合字段要求，请检查输入和层级上限。')
 }
 
-export function beginCollectionEdit(localized:LocalizedSections,locale:SiteLocale,definition:SectionContentDefinition,field:CollectionField,key:string|null,parent:string|null=null):CollectionEdit{
+export function beginCollectionEdit(localized:LocalizedSections,locale:SiteLocale,definition:SectionContentDefinition,field:CollectionField,key:string|null,parent:string|null=null,locales:readonly SiteLocale[]=siteLocales):CollectionEdit{
  const source=JSON.stringify(localized)
  if(key!==null){
   const row=findRow(localized,locale,field,key)
   return {source,localized:clone(localized),locale,key,parent:row.parent,originalParent:row.parent,mode:'edit'}
  }
- requireStructure(localized,field)
+ requireStructure(localized,field,locales)
  if(field.fixedRows)throw new Error('固定条目不能新增。')
  let next=clone(localized)
  if(!field.tree){
-  next=changeFormList(next,locale,definition,field,'',-1,'add')
+  next=changeFormList(next,locale,definition,field,'',-1,'add',locales)
   const row=collectionEditorRows(next,locale,field).at(-1)!
   return {source,localized:next,locale,key:row.key,parent:null,originalParent:null,mode:'add'}
  }
@@ -133,7 +133,7 @@ export function beginCollectionEdit(localized:LocalizedSections,locale:SiteLocal
  const contract=contentField(definition,contractPath)
  if(!contract||contract.kind!=='group'&&contract.kind!=='tree')throw new Error('当前层级没有可维护的字段合同。')
  const id=`entry-${crypto.randomUUID()}`
- for(const language of siteLocales){
+ for(const language of locales){
   const item=object(emptySectionContent(contract))
   Object.assign(item,clone(field.defaults??{}))
   if(level.identity)assignAt(item,level.identity,id)
@@ -161,7 +161,7 @@ export function collectionParentOptions(edit:CollectionEdit,field:CollectionFiel
  return rows.filter(row=>row.key!==edit.key&&!row.base.startsWith(current!.base+'.')&&(tree.maxDepth===undefined||row.depth<tree.maxDepth)).map(row=>({value:row.key,label:`${row.title}（第 ${row.depth+1} 层）`}))
 }
 
-export function finishCollectionEdit(current:LocalizedSections,edit:CollectionEdit,definition:SectionContentDefinition,field:CollectionField):LocalizedSections{
+export function finishCollectionEdit(current:LocalizedSections,edit:CollectionEdit,definition:SectionContentDefinition,field:CollectionField,locales:readonly SiteLocale[]=siteLocales):LocalizedSections{
  if(JSON.stringify(current)!==edit.source)throw new Error('页面内容已变化，请关闭弹窗后重新编辑。')
  const next=clone(edit.localized),row=findRow(next,edit.locale,field,edit.key),tree=field.tree
  const level=tree?levelAt(tree,row.depth):undefined
@@ -169,11 +169,11 @@ export function finishCollectionEdit(current:LocalizedSections,edit:CollectionEd
  const title=String(requiredTitle?valueAt(row.item,requiredTitle)??'':'').trim()||String(fallbackTitle?valueAt(row.item,fallbackTitle)??'':'').trim()
  if(requiredTitle&&!title)throw new Error(`请填写${level?.itemLabel??field.itemLabel}名称。`)
  if(tree&&edit.parent!==edit.originalParent){
-  requireStructure(next,field)
+  requireStructure(next,field,locales)
   if(!tree.allowReparent)throw new Error('当前结构不允许更换上级。')
   if(row.parent===null||edit.parent===null)throw new Error('请保留现有顶层节点，并选择有效上级。')
   if(!collectionParentOptions(edit,field).some(option=>option.value===edit.parent))throw new Error('不能选择自身或下级作为上级。')
-  for(const language of siteLocales){
+  for(const language of locales){
    const moving=findRow(next,language,field,edit.key),owner=findRow(next,language,field,moving.parent!)
    const destination=findRow(next,language,field,edit.parent).item
    const [item]=(owner.item[tree.childrenField] as unknown[]).splice(moving.index,1)
@@ -183,19 +183,19 @@ export function finishCollectionEdit(current:LocalizedSections,edit:CollectionEd
  }
  const updated=findRow(next,edit.locale,field,edit.key)
  const resolved=updated.fields.map(field=>('path' in field&&field.kind!=='collection'?{...field,path:fieldPath(field,updated.base),absolute:true}:field))
- const linkErrors=sectionFormLinkErrors(next,{key:'entry',groups:[{title:'entry',fields:resolved}]})
+ const linkErrors=sectionFormLinkErrors(next,{key:'entry',groups:[{title:'entry',fields:resolved}]},locales)
  if(linkErrors.length)throw new Error(linkErrors.join(' '))
- validateContent(next,definition)
+ validateContent(next,definition,locales)
  return next
 }
 
-export function moveCollectionRow(localized:LocalizedSections,locale:SiteLocale,definition:SectionContentDefinition,field:CollectionField,key:string,direction:'up'|'down'):LocalizedSections{
- requireStructure(localized,field)
+export function moveCollectionRow(localized:LocalizedSections,locale:SiteLocale,definition:SectionContentDefinition,field:CollectionField,key:string,direction:'up'|'down',locales:readonly SiteLocale[]=siteLocales):LocalizedSections{
+ requireStructure(localized,field,locales)
  const row=findRow(localized,locale,field,key),tree=field.tree
- if(!tree)return changeFormList(localized,locale,definition,field,'',row.index,direction)
+ if(!tree)return changeFormList(localized,locale,definition,field,'',row.index,direction,locales)
  if(row.parent===null&&tree.roots==='single')throw new Error('顶层节点没有同级排序。')
  const next=clone(localized),delta=direction==='up'?-1:1
- for(const language of siteLocales){
+ for(const language of locales){
   const current=findRow(next,language,field,key)
   const items=(current.parent===null?valueAt(next[language],field.path):findRow(next,language,field,current.parent).item[tree.childrenField]) as unknown[]|undefined
   if(!Array.isArray(items))throw new Error('节点关系无法排序。')
@@ -206,12 +206,12 @@ export function moveCollectionRow(localized:LocalizedSections,locale:SiteLocale,
  return next
 }
 
-export function removeCollectionRow(localized:LocalizedSections,locale:SiteLocale,definition:SectionContentDefinition,field:CollectionField,key:string):LocalizedSections{
- requireStructure(localized,field)
+export function removeCollectionRow(localized:LocalizedSections,locale:SiteLocale,definition:SectionContentDefinition,field:CollectionField,key:string,locales:readonly SiteLocale[]=siteLocales):LocalizedSections{
+ requireStructure(localized,field,locales)
  const row=findRow(localized,locale,field,key),tree=field.tree
- if(!tree)return changeFormList(localized,locale,definition,field,'',row.index,'remove')
+ if(!tree)return changeFormList(localized,locale,definition,field,'',row.index,'remove',locales)
  const next=clone(localized)
- for(const language of siteLocales){
+ for(const language of locales){
   const current=findRow(next,language,field,key)
   if(current.parent===null){
    if(tree.roots==='single')assignAt(next[language],field.path,emptySectionContent(contentField(definition,field.path)!))

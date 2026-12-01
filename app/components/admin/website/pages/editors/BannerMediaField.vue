@@ -29,11 +29,11 @@ function changePresentation(value:ImagePresentation){
 }
 function select(selection:{id:string;kind:'image'|'video'}|null){
  if(props.disabled||props.readonly)return
- emit('replace',editBannerMedia(props.modelValue,props.locale,index.value,props.mediaKey??'banner',selection,{...props.field,videoPath:props.field.videoPath!}))
+ emit('replace',editBannerMedia(props.modelValue,props.locale,index.value,props.mediaKey??'banner',selection,{...props.field,videoPath:props.field.videoPath!},props.locales))
 }
 function cover(id:string|null){
  if(props.disabled||props.readonly)return
- emit('replace',editBannerImage(props.modelValue,props.locale,index.value,props.mediaKey??'banner',id,props.field))
+ emit('replace',editBannerImage(props.modelValue,props.locale,index.value,props.mediaKey??'banner',id,props.field,props.locales))
 }
 </script>
 <template>

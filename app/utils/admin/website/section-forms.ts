@@ -27,15 +27,15 @@ export function collectionRows(localized:LocalizedSections,locale:SiteLocale,pat
  const rows=valueAt(localized[locale],path)
  return Array.isArray(rows)?rows:[]
 }
-export function collectionStructureError(localized:LocalizedSections,path:string,identity?:string):string{
- const signatures=siteLocales.map(locale=>{
+export function collectionStructureError(localized:LocalizedSections,path:string,identity?:string,locales:readonly SiteLocale[]=siteLocales):string{
+ const signatures=locales.map(locale=>{
   const parentIds=identity?path.split('.').flatMap((key,index,keys)=>/^\d+$/.test(key)?[valueAt(localized[locale],keys.slice(0,index+1).join('.')+'.'+identity)]:[]):[]
   const rows=collectionRows(localized,locale,path)
   if(!identity)return String(rows.length)
   const ids=rows.map(row=>String(valueAt(row,identity)??''))
   return new Set(ids).size===ids.length?JSON.stringify([parentIds,ids]):null
  })
- return signatures.some(value=>value===null||value!==signatures[0])?'各语言的条目结构不一致，暂不能同步增删或排序；原内容仍可维护。':''
+ return signatures.some(value=>value===null||value!==signatures[0])?'当前维护语言的条目结构不一致，暂不能同步增删或排序；原内容仍可维护。':''
 }
 export function initializeSectionForm(localized:LocalizedSections,config:SectionFormDefinition,definition:SectionContentDefinition):LocalizedSections{
  const next=clone(localized)
@@ -62,7 +62,7 @@ export function initializeSectionForm(localized:LocalizedSections,config:Section
  }
  return next
 }
-export function changeFormValue(localized:LocalizedSections,locale:SiteLocale,field:ValueField,base:string,value:unknown,identity?:string):LocalizedSections{
+export function changeFormValue(localized:LocalizedSections,locale:SiteLocale,field:ValueField,base:string,value:unknown,identity?:string,locales:readonly SiteLocale[]=siteLocales):LocalizedSections{
  const next=clone(localized),path=fieldPath(field,base)
  if(field.kind==='number'){
   const number=Number(value)
@@ -73,10 +73,10 @@ export function changeFormValue(localized:LocalizedSections,locale:SiteLocale,fi
  }
  if(field.shared&&base){
   const listPath=base.split('.').slice(0,-1).join('.')
-  const error=collectionStructureError(localized,listPath,identity)
+  const error=collectionStructureError(localized,listPath,identity,locales)
   if(error)throw new Error(error)
  }
- for(const language of field.shared?siteLocales:[locale]){
+ for(const language of field.shared?locales:[locale]){
   assignAt(next[language],path,field.kind==='number'?Number(value):value,!!field.optional&&(value===''||value===undefined))
   if(field.deriveTelephone){const parent=path.split('.').slice(0,-1).join('.');assignAt(next[language],`${parent}.href`,'tel:'+String(value??'').replace(/[^\d+]/g,''))}
   if(field.exclusive&&value===field.exclusive.value&&base){
@@ -86,10 +86,10 @@ export function changeFormValue(localized:LocalizedSections,locale:SiteLocale,fi
  }
  return next
 }
-export function changeFormList(localized:LocalizedSections,locale:SiteLocale,definition:SectionContentDefinition,field:CollectionField|ValueField,base:string,index:number,action:ListAction):LocalizedSections{
+export function changeFormList(localized:LocalizedSections,locale:SiteLocale,definition:SectionContentDefinition,field:CollectionField|ValueField,base:string,index:number,action:ListAction,locales:readonly SiteLocale[]=siteLocales):LocalizedSections{
  if(field.kind==='collection'&&field.fixedRows)throw new Error('固定条目不能增删或排序。')
  const path=fieldPath(field,base),shared=field.kind==='collection'
- if(shared){const error=collectionStructureError(localized,path,field.identity);if(error)throw new Error(error)}
+ if(shared){const error=collectionStructureError(localized,path,field.identity,locales);if(error)throw new Error(error)}
  const contract=contentField(definition,path)
  if(contract?.kind!=='list')throw new Error('当前条目不可维护。')
  const current=collectionRows(localized,locale,path)
@@ -98,7 +98,7 @@ export function changeFormList(localized:LocalizedSections,locale:SiteLocale,def
  const target=index+(action==='up'?-1:1)
  if((action==='up'||action==='down')&&(target<0||target>=current.length))return localized
  const next=clone(localized),id=`entry-${crypto.randomUUID()}`
- for(const language of shared?siteLocales:[locale]){
+ for(const language of shared?locales:[locale]){
   const rows=collectionRows(next,language,path)
   if(action==='add'){
    const item=emptySectionContent(contract.item)
@@ -121,7 +121,7 @@ export function managedFormMedia(config?:SectionFormDefinition):Set<string>{
 }
 
 // Validate draft links after updating them, so operators can type a URL character by character.
-export function sectionFormLinkErrors(localized:LocalizedSections,config:SectionFormDefinition):string[]{
+export function sectionFormLinkErrors(localized:LocalizedSections,config:SectionFormDefinition,locales:readonly SiteLocale[]=siteLocales):string[]{
  const errors=new Set<string>()
  function visit(fields:FormField[],locale:SiteLocale,base=''){
   for(const field of fields){
@@ -143,6 +143,6 @@ export function sectionFormLinkErrors(localized:LocalizedSections,config:Section
    }
   }
  }
- for(const locale of siteLocales)for(const group of config.groups)visit(group.fields,locale)
+ for(const locale of locales)for(const group of config.groups)visit(group.fields,locale)
  return [...errors]
 }
