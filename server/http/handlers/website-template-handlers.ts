@@ -17,10 +17,10 @@ export function websiteTemplateHandlers(db:Database,options:AuthHttpOptions){
  const configuration=createTemplateConfigurationService(db)
  return {
   register:defineApiHandler(async event=>configuration.register(await requestActor(event,auth),await parseJsonBody(event,templateRegistrationSchema,2*1024*1024),authMeta(event,options))),
-  revise:defineApiHandler(async event=>configuration.revise(await requestActor(event,auth),await parseInput(entityIdSchema,getRouterParam(event,'id')),await parseJsonBody(event,templateRevisionUpdateSchema,2*1024*1024),authMeta(event,options))),
-  sample:defineApiHandler(async event=>{await parseInput(z.strictObject({}),getQuery(event));setResponseHeader(event,'Cache-Control','private, no-store');return service.sample(await requestActor(event,auth),await parseInput(z.string().min(1).max(100),getRouterParam(event,'key')))}),
+  revise:defineApiHandler(async event=>configuration.revise(await requestActor(event,auth),await parseInput(entityIdSchema,getRouterParam(event,'template')),await parseJsonBody(event,templateRevisionUpdateSchema,2*1024*1024),authMeta(event,options))),
+  sample:defineApiHandler(async event=>{await parseInput(z.strictObject({}),getQuery(event));setResponseHeader(event,'Cache-Control','private, no-store');return service.sample(await requestActor(event,auth),await parseInput(z.string().min(1).max(100),getRouterParam(event,'template')))}),
   read:defineApiHandler(async event=>{await parseInput(z.strictObject({}),getQuery(event));setResponseHeader(event,'Cache-Control','private, no-store');return service.read(await requestActor(event,auth))}),
-  update:defineApiHandler(async event=>service.update(await requestActor(event,auth),await parseInput(entityIdSchema,getRouterParam(event,'id')),await parseJsonBody(event,websiteTemplateUpdateSchema),authMeta(event,options))),
-  remove:defineApiHandler(async event=>service.remove(await requestActor(event,auth),await parseInput(entityIdSchema,getRouterParam(event,'id')),await parseJsonBody(event,websiteTemplateDeleteSchema),authMeta(event,options))),
+  update:defineApiHandler(async event=>service.update(await requestActor(event,auth),await parseInput(entityIdSchema,getRouterParam(event,'template')),await parseJsonBody(event,websiteTemplateUpdateSchema),authMeta(event,options))),
+  remove:defineApiHandler(async event=>service.remove(await requestActor(event,auth),await parseInput(entityIdSchema,getRouterParam(event,'template')),await parseJsonBody(event,websiteTemplateDeleteSchema),authMeta(event,options))),
  }
 }

@@ -1,4 +1,4 @@
-// 管理端 DELETE /api/admin/website-templates/[id] 路由入口，衔接请求处理与业务服务。
+// 管理端 DELETE /api/admin/website-templates/[template] 路由入口，衔接请求处理与业务服务。
 import {defineEventHandler} from 'h3'
 import {getDatabase} from '#server/db'
 import {authRuntime} from '../../../runtime/auth'
