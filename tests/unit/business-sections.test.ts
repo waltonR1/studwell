@@ -2,16 +2,17 @@ import {readFileSync,existsSync} from 'node:fs'
 import {describe,it,expect} from 'vitest'
 import {sectionTemplateRevisionSchema} from '../../shared/schemas/admin/section-template'
 import {assertTemplateConfiguration} from '../../server/policies/template-configuration'
-import templates from '../../scripts/database/seed/data/templates.json'
 import modulePolicy from '../../scripts/database/seed/data/module-policy.json'
 const policy=modulePolicy.templates
 import renderers from '../../scripts/database/seed/data/renderers.json'
-import {websiteTemplateCatalog} from '../../scripts/database/seed/site'
+import {websiteTemplateCatalog,templateDescriptions} from '../../scripts/database/seed/site'
 import {resolveSectionForm} from '../../app/utils/admin/website/section-form-definition'
 
 describe('API 驱动的特殊 Section 是可选框架能力',()=>{
  it.each(['news.list','news.article','home.news','careers.positionsSection','contact.detailsSection'])('%s 保留合同、编辑器和已部署组件',key=>{
-  const definition=sectionTemplateRevisionSchema.parse(templates.find(t=>t.key===key))
+  const definition=sectionTemplateRevisionSchema.parse(websiteTemplateCatalog.find(t=>t.key===key))
+  expect(definition).not.toHaveProperty('description')
+  expect(templateDescriptions[key]?.trim()).toBeTruthy()
   expect(()=>assertTemplateConfiguration(definition)).not.toThrow()
   expect(resolveSectionForm(definition).groups.length).toBeGreaterThan(0)
   expect(websiteTemplateCatalog.some(t=>t.key===key)).toBe(true)
