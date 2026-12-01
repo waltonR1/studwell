@@ -1,6 +1,7 @@
 // 校验可维护配置及其结构边界，不查询数据库或修改模板。
 import {isDeepStrictEqual} from 'node:util'
 import {templateConfigurationStructure} from '#shared/utils/admin/template-configuration'
+import {createSectionForm} from '#shared/utils/admin/section-form-definition'
 import {publishedFieldDefinition} from '#shared/schemas/website/section-template'
 import {assertSectionFormContract} from '#shared/utils/admin/section-form-contract'
 import type {SectionTemplateRevision} from '#shared/types/admin/section-template'
@@ -9,7 +10,8 @@ import {ApiError} from '../core/errors'
 const invalid=(message:string)=>new ApiError('INVALID_INPUT',[{path:'definition',message}])
 export function assertTemplateConfiguration(next:SectionTemplateRevision,previous?:SectionTemplateRevision){
  if(next.fields.kind!=='group'&&next.fields.kind!=='tree')throw invalid('模板根字段必须是对象结构。')
- if(previous&&!isDeepStrictEqual(templateConfigurationStructure(previous),templateConfigurationStructure(next)))throw invalid('不允许修改模板代称、字段路径或类型、媒体槽位结构、组件身份及数据源。请登记新模板。')
+ const baseline=previous&&!previous.editor&&next.editor?{...previous,editor:createSectionForm(previous)}:previous
+ if(baseline&&!isDeepStrictEqual(templateConfigurationStructure(baseline),templateConfigurationStructure(next)))throw invalid('不允许修改模板代称、字段路径或类型、媒体槽位结构、组件身份及数据源。请登记新模板。')
  publishedFieldDefinition(next.fields)
  try{assertSectionFormContract(next)}catch{throw invalid('后台表单布局与字段合同不匹配，请核对字段路径、控件类型及覆盖范围。')}
  if(new Set(next.mediaSlots.map(slot=>slot.key)).size!==next.mediaSlots.length)throw invalid('媒体槽位代称不能重复。')

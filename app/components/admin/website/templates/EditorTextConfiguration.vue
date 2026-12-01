@@ -2,8 +2,15 @@
 <script setup lang="ts">
 import {ChevronRight} from 'lucide-vue-next'
 import {templateEditorGroups,templateEditorSections} from '~/utils/admin/website/template-configuration'
-const props=defineProps<{editor:unknown}>()
-const groups=computed(()=>templateEditorGroups(props.editor).map(group=>({...group,sections:templateEditorSections(group.entries)})))
+const props=defineProps<{editor:unknown;layoutOnly?:boolean}>()
+const emit=defineEmits<{change:[]}>()
+const inputOptions=[{value:'text',label:'单行文本'},{value:'textarea',label:'多行文本'}]
+function update(target:Record<string,unknown>,key:string,value:unknown){
+ target[key]=value
+ if(key==='kind'&&value==='textarea'&&target.rows===undefined)target.rows=4
+ emit('change')
+}
+const groups=computed(()=>templateEditorGroups(props.editor).map(group=>({...group,sections:templateEditorSections(group.entries.filter(entry=>!props.layoutOnly||!['label','help'].includes(entry.key)||!('kind' in entry.target)||!('path' in entry.target)||entry.target.kind==='bannerImages'))})))
 const labels:Record<string,string>={label:'显示名称',help:'帮助说明',title:'分组标题',nameLabel:'名称标签',itemLabel:'条目名称',titleFallback:'默认标题'}
 </script>
 <template>
@@ -14,16 +21,20 @@ const labels:Record<string,string>={label:'显示名称',help:'帮助说明',tit
     <section v-for="section in group.sections" :key="section.path" class="template-editor-section">
      <h4>{{ section.title }}</h4>
      <div class="template-editor-inputs">
+      <template v-if="!layoutOnly&&['text','textarea'].includes(String(section.entries[0]?.target.kind))">
+       <label>输入方式<AdminCommonSelectField label="输入方式" :model-value="String(section.entries[0]!.target.kind)" :items="inputOptions" :body-lock="false" @update:model-value="update(section.entries[0]!.target,'kind',$event)" /></label>
+       <label v-if="section.entries[0]!.target.kind==='textarea'">显示行数<UInput class="template-editor-input" :model-value="Number(section.entries[0]!.target.rows??4)" type="number" min="2" max="20" :ui="{base:'admin-input'}" @update:model-value="update(section.entries[0]!.target,'rows',Number($event))" /></label>
+      </template>
       <label v-for="entry in section.entries" :key="entry.path" :class="{'is-help':entry.key==='help'}">
        <span>{{ labels[entry.key]??entry.key }}</span>
-       <textarea v-if="entry.key==='help'" :value="String(entry.target[entry.key])" class="admin-input" rows="2" maxlength="1000" placeholder="填写此项目的操作说明" @input="entry.target[entry.key]=($event.target as HTMLTextAreaElement).value" />
-       <UInput v-else :model-value="String(entry.target[entry.key])" class="template-editor-input" :maxlength="1000" :ui="{base:'admin-input'}" @update:model-value="entry.target[entry.key]=String($event)" />
+       <textarea v-if="entry.key==='help'" :value="String(entry.target[entry.key])" class="admin-input" rows="2" maxlength="1000" placeholder="填写此项目的操作说明" @input="update(entry.target,entry.key,($event.target as HTMLTextAreaElement).value)" />
+       <UInput v-else :model-value="String(entry.target[entry.key])" class="template-editor-input" :maxlength="1000" :ui="{base:'admin-input'}" @update:model-value="update(entry.target,entry.key,String($event))" />
       </label>
      </div>
     </section>
    </div>
   </details>
-  <AdminCommonDataState v-if="!groups.length" state="empty" title="使用自动生成的表单" description="字段名称可在“字段约束”中调整。" />
+  <AdminCommonDataState v-if="!groups.length" state="empty" title="使用自动生成的表单" description="字段名称可在“字段设置”中调整。" />
  </div>
 </template>
 <style scoped>

@@ -6,18 +6,22 @@ import {useAdminWebsiteTemplatesStore} from '~/stores/admin/website-templates'
 import EditorTextConfiguration from './EditorTextConfiguration.vue'
 import FieldConfiguration from './FieldConfiguration.vue'
 import ImageRuleFields from './ImageRuleFields.vue'
+import {templateFieldBindings} from '~/utils/admin/website/template-configuration'
+import {createSectionForm} from '#shared/utils/admin/section-form-definition'
 const {configuration:draft,configurationError:error,saving,configurationDirty:dirty}=storeToRefs(useAdminWebsiteTemplatesStore())
 const json=defineModel<string>('json',{default:''})
 defineEmits<{close:[];save:[];importJson:[];exportDefinition:[];importFile:[event:Event]}>()
 const panel=ref('general')
+const formEditor=computed(()=>draft.value?.definition?(draft.value.definition.editor??createSectionForm(draft.value.definition)):null)
+const fieldBindings=computed(()=>templateFieldBindings(formEditor.value))
+function saveFormEditor(){if(draft.value?.definition&&formEditor.value)draft.value.definition.editor=formEditor.value}
 watch(()=>draft.value,value=>{panel.value=value?.id?'general':'connection'},{immediate:true})
 watch(()=>!!draft.value?.definition,(loaded,previous)=>{if(loaded&&!previous)panel.value='general'})
 const tabs=computed(()=>[
  ...(!draft.value?.id?[{label:'组件与导入',value:'connection',slot:'connection'}]:[]),
  {label:'基础设置',value:'general',slot:'general',disabled:!draft.value?.definition},
- {label:'字段约束',value:'fields',slot:'fields',disabled:!draft.value?.definition},
+ {label:'字段设置',value:'fields',slot:'fields',disabled:!draft.value?.definition},
  {label:'共享图片',value:'media',slot:'media',disabled:!draft.value?.definition},
- {label:'表单文字',value:'editor',slot:'editor',disabled:!draft.value?.definition},
 ])
 const allowedPages=computed({get:()=>draft.value?.definition?.allowedPages==='all'?'all':draft.value?.definition?.allowedPages.join(', ')??'',set:value=>{if(draft.value?.definition)draft.value.definition.allowedPages=value.trim()==='all'?'all':value.split(',').map(key=>key.trim()).filter(Boolean)}})
 </script>
@@ -46,7 +50,7 @@ const allowedPages=computed({get:()=>draft.value?.definition?.allowedPages==='al
         <header><h3><FileJson :size="17" aria-hidden="true" />导入初始定义</h3><p>选择 JSON 文件，或展开粘贴区录入。</p></header>
         <label class="template-file-input">JSON 定义文件<UInput type="file" accept=".json,application/json" :ui="{base:'admin-input'}" @change="$emit('importFile',$event)" /><span class="admin-help">文件不超过 1 MB。</span></label>
         <details class="template-paste-panel"><summary>粘贴 JSON 定义</summary><textarea v-model="json" class="admin-input template-definition-json" rows="9" spellcheck="false" aria-label="模板定义 JSON" placeholder="在此粘贴完整模板定义" /><UButton class="admin-button" :disabled="!json.trim()" @click="$emit('importJson')">校验并载入</UButton></details>
-        <p v-if="draft.definition" class="template-import-success"><CheckCircle2 :size="16" aria-hidden="true" />已载入 {{ draft.definition.name }}，可继续核对基础设置和字段约束。</p>
+        <p v-if="draft.definition" class="template-import-success"><CheckCircle2 :size="16" aria-hidden="true" />已载入 {{ draft.definition.name }}，可继续核对基础设置和字段设置。</p>
        </section>
       </template>
       <template #general>
@@ -65,18 +69,14 @@ const allowedPages=computed({get:()=>draft.value?.definition?.allowedPages==='al
         </section>
        </template>
       </template>
-      <template #fields><section v-if="draft.definition" class="template-config-section"><header><h3>字段约束</h3><p>调整已有字段的名称、搜索和校验规则；字段路径与类型保持固定。</p></header><FieldConfiguration v-model="draft.definition.fields" path="fields" /></section></template>
+      <template #fields><section v-if="draft.definition" class="template-config-section"><header><h3>字段设置</h3><p>集中维护名称、帮助说明、输入方式、行数、搜索和校验规则；字段路径与数据类型保持固定。</p></header><FieldConfiguration v-model="draft.definition.fields" path="fields" :bindings="fieldBindings" @editor-change="saveFormEditor" /></section><section v-if="draft.definition" class="template-config-section"><header><h3>分组与布局文字</h3><p>维护分组标题、条目名称及共享图片控件说明。</p></header><EditorTextConfiguration :editor="formEditor" layout-only @change="saveFormEditor" /></section></template>
       <template #media>
-       <section v-if="draft.definition" class="template-config-section"><header><h3>共享图片规则</h3><p>区块内字段的图片规则在“字段约束”中维护。</p></header>
+       <section v-if="draft.definition" class="template-config-section"><header><h3>共享图片规则</h3><p>区块内字段的图片规则在“字段设置”中维护。</p></header>
         <template v-for="slot in draft.definition.mediaSlots" :key="slot.key"><details v-if="slot.imagePreset" class="template-rule-panel"><summary><span>{{ slot.name }}</span><code>{{ slot.key }}</code></summary><ImageRuleFields v-model="slot.imagePreset" /></details></template>
         <AdminCommonDataState v-if="!draft.definition.mediaSlots.some(slot=>slot.imagePreset)" state="empty" title="没有共享图片规则" description="此模板未设置共享图片槽位，或只使用内容字段中的图片。" />
        </section>
       </template>
-      <template #editor>
-       <section class="template-config-section"><header><h3>后台表单文字</h3><p>按表单项目维护名称和帮助说明。</p></header>
-        <EditorTextConfiguration :editor="draft?.definition?.editor" />
-       </section>
-      </template>
+
      </UTabs>
     </fieldset>
    </form>

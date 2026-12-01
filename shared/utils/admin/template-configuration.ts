@@ -7,7 +7,7 @@ function fieldStructure(field:SectionField):unknown{
 }
 function editorStructure(value:unknown):unknown{
  if(Array.isArray(value))return value.map(editorStructure)
- if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).filter(([key])=>!['label','help','title','nameLabel','itemLabel','titleFallback','rows'].includes(key)).map(([key,child])=>[key,['defaults','bindings'].includes(key)?child:editorStructure(child)]))
+ if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).filter(([key,child])=>child!==undefined&&!['label','help','title','nameLabel','itemLabel','titleFallback','rows'].includes(key)).map(([key,child])=>[key,['defaults','bindings'].includes(key)?child:key==='kind'&&['text','textarea'].includes(String(child))?'text':editorStructure(child)]))
  return value
 }
 export function templateConfigurationStructure(definition:SectionTemplateRevision){

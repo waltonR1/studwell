@@ -21,7 +21,7 @@ export const sectionFormFieldSchema: z.ZodType<FormField> = z.lazy(() => z.union
         min: z.number().finite().optional(),
         max: z.number().finite().optional(),
         integer: z.boolean().optional(),
-        rows: z.number().int().positive().optional(),
+        rows: z.number().int().min(2).max(20).optional(),
         deriveTelephone: z.boolean().optional(),
         exclusive: z.strictObject({value: text, replacement: text}).optional()
     }),

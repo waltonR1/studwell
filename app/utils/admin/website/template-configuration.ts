@@ -1,3 +1,28 @@
+import type {FormField,SectionFormDefinition} from '#shared/types/admin/section-form'
+import {fieldPath} from '#shared/utils/admin/section-form-paths'
+
+// 将表单控件绑定到内容字段；集合下标统一为 []，固定行与树层级保留各自上下文。
+export function templateFieldBindings(editor:SectionFormDefinition|null){
+ const result:Array<{path:string;context:string;target:FormField}>=[]
+ const normalize=(path:string)=>'fields.'+path.replace(/\.\d+(?=\.|$)/g,'[]')
+ function visit(fields:FormField[],base='',context=''){
+  for(const field of fields){
+   if(field.kind==='slot'||field.kind==='bannerImages')continue
+   const path=fieldPath(field,base)
+   if(!result.some(binding=>binding.target===field&&binding.path===normalize(path)))result.push({path:normalize(path),context:context?context+' / '+field.label:field.label,target:field})
+   if(field.kind!=='collection')continue
+   const item=field.tree?.roots==='single'?path:path+'.0'
+   visit(field.fields??[],item,context)
+   for(const row of field.fixedRows??[])visit(row.fields,item,row.label)
+   for(const level of field.tree?.levels??[]){
+    visit(level.fields,item,level.itemLabel)
+   }
+  }
+ }
+ for(const group of editor?.groups??[])visit(group.fields,'',group.title)
+ return result
+}
+
 // 仅列出表单已有的展示文字；默认内容、绑定值及字段结构不参与编辑。
 export function templateEditorLabels(value:unknown){
  const result:Array<{path:string;key:string;target:Record<string,unknown>}>=[]
