@@ -3,17 +3,14 @@
 import {storeToRefs} from 'pinia'
 import {FileJson,Download,CheckCircle2} from 'lucide-vue-next'
 import {useAdminWebsiteTemplatesStore} from '~/stores/admin/website-templates'
-import EditorTextConfiguration from './EditorTextConfiguration.vue'
-import FieldConfiguration from './FieldConfiguration.vue'
+import FormConfiguration from './FormConfiguration.vue'
 import ImageRuleFields from './ImageRuleFields.vue'
-import {templateFieldBindings} from '~/utils/admin/website/template-configuration'
 import {createSectionForm} from '#shared/utils/admin/section-form-definition'
 const {configuration:draft,configurationError:error,saving,configurationDirty:dirty}=storeToRefs(useAdminWebsiteTemplatesStore())
 const json=defineModel<string>('json',{default:''})
 defineEmits<{close:[];save:[];importJson:[];exportDefinition:[];importFile:[event:Event]}>()
 const panel=ref('general')
 const formEditor=computed(()=>draft.value?.definition?(draft.value.definition.editor??createSectionForm(draft.value.definition)):null)
-const fieldBindings=computed(()=>templateFieldBindings(formEditor.value))
 function saveFormEditor(){if(draft.value?.definition&&formEditor.value)draft.value.definition.editor=formEditor.value}
 watch(()=>draft.value,value=>{panel.value=value?.id?'general':'connection'},{immediate:true})
 watch(()=>!!draft.value?.definition,(loaded,previous)=>{if(loaded&&!previous)panel.value='general'})
@@ -69,7 +66,12 @@ const allowedPages=computed({get:()=>draft.value?.definition?.allowedPages==='al
         </section>
        </template>
       </template>
-      <template #fields><section v-if="draft.definition" class="template-config-section"><header><h3>字段设置</h3><p>集中维护名称、帮助说明、输入方式、行数、搜索和校验规则；字段路径与数据类型保持固定。</p></header><FieldConfiguration v-model="draft.definition.fields" path="fields" :bindings="fieldBindings" @editor-change="saveFormEditor" /></section><section v-if="draft.definition" class="template-config-section"><header><h3>分组与布局文字</h3><p>维护分组标题、条目名称及共享图片控件说明。</p></header><EditorTextConfiguration :editor="formEditor" layout-only @change="saveFormEditor" /></section></template>
+      <template #fields>
+       <section v-if="draft.definition&&formEditor" class="template-config-section">
+        <header><h3>字段设置</h3><p>按实际表单分组配置显示名称、输入方式和对应字段规则。</p></header>
+        <FormConfiguration :definition="draft.definition" :editor="formEditor" @change="saveFormEditor" />
+       </section>
+      </template>
       <template #media>
        <section v-if="draft.definition" class="template-config-section"><header><h3>共享图片规则</h3><p>区块内字段的图片规则在“字段设置”中维护。</p></header>
         <template v-for="slot in draft.definition.mediaSlots" :key="slot.key"><details v-if="slot.imagePreset" class="template-rule-panel"><summary><span>{{ slot.name }}</span><code>{{ slot.key }}</code></summary><ImageRuleFields v-model="slot.imagePreset" /></details></template>

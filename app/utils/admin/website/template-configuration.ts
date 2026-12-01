@@ -1,3 +1,5 @@
+import type {SectionContentDefinition,SectionField} from '#shared/types/website/section-template'
+import {contentField} from '#shared/utils/admin/section-form-paths'
 import type {FormField,SectionFormDefinition} from '#shared/types/admin/section-form'
 import {fieldPath} from '#shared/utils/admin/section-form-paths'
 
@@ -14,8 +16,8 @@ export function templateFieldBindings(editor:SectionFormDefinition|null){
    const item=field.tree?.roots==='single'?path:path+'.0'
    visit(field.fields??[],item,context)
    for(const row of field.fixedRows??[])visit(row.fields,item,row.label)
-   for(const level of field.tree?.levels??[]){
-    visit(level.fields,item,level.itemLabel)
+   for(const [index,level] of (field.tree?.levels??[]).entries()){
+    visit(level.fields,item+('.'+field.tree!.childrenField+'.0').repeat(index),level.itemLabel)
    }
   }
  }
@@ -71,4 +73,51 @@ export function templateEditorSections(entries:ReturnType<typeof templateEditorG
   section.entries.push(entry)
  }
  return sections
+}
+
+// 依据表单声明标注用途，不能将所有未展示字段一律视为系统字段。
+export function templateConfigurationFields(definition:SectionContentDefinition,editor:SectionFormDefinition){
+ const uses=new Map<object,string[]>(),notes=new Map<object,string[]>(),groups:Array<{path:string;field:SectionField}>=[]
+ const add=(map:Map<object,string[]>,path:string,label:string)=>{
+  const field=contentField(definition,path)
+  if(field)map.set(field,[...new Set([...(map.get(field)??[]),label])])
+ }
+ function visit(fields:FormField[],base='',context=''){
+  for(const field of fields){
+   if(field.kind==='slot')continue
+   const path=fieldPath(field,base),label=context+' / '+field.label
+   add(uses,path,label)
+   if(field.kind==='bannerImages'){
+    add(uses,path+'.0.'+field.imagePath,label+' / 图片与封面')
+    if(field.videoPath)add(uses,field.videoPath,label+' / 视频')
+    add(notes,path+'.0.'+field.identityPath,'横幅条目标识，由媒体控件维护')
+    for(const key of Object.keys(field.defaults))add(notes,path+'.0.'+key,'横幅引用默认值；不作为独立文案输入')
+   }else if(field.kind==='collection'){
+    const item=field.tree?.roots==='single'?path:path+'.0'
+    if(field.identity)add(notes,item+'.'+field.identity,field.fixedRows?'固定业务标识；通过模板绑定内容':'条目标识；新增时自动生成')
+    visit(field.fields??[],item,label)
+    for(const row of field.fixedRows??[]){
+     for(const key of Object.keys(row.bindings??{}))add(notes,item+'.'+key,'固定条目的业务引用；显示文字在对应控件维护')
+     visit(row.fields,item,label+' / '+row.label)
+    }
+    for(const [index,level] of (field.tree?.levels??[]).entries()){
+     const node=item+('.'+field.tree!.childrenField+'.0').repeat(index)
+     if(level.identity)add(notes,node+'.'+level.identity,'节点标识；新增节点时自动生成')
+     visit(level.fields,node,label+' / '+level.itemLabel)
+    }
+   }else if(field.deriveTelephone)add(notes,path.split('.').slice(0,-1).concat('href').join('.'),'拨号链接，根据电话号码自动生成')
+  }
+ }
+ for(const group of editor.groups)visit(group.fields,'',group.title)
+ for(const path of editor.readOnlyPaths??[])add(notes,path,'模板声明为只读；需结合组件用途判断是否重复或遗留')
+ const undisplayed:Array<{path:string;field:SectionField;reason:string}>=[]
+ function structure(field:SectionField,path:string){
+  if(field.kind==='group'||field.kind==='tree'){
+   if(field.kind==='group')groups.push({path,field})
+   for(const [key,child] of Object.entries(field.fields))structure(child,path?path+'.'+key:key)
+  }else if(field.kind==='list')structure(field.item,path+'.0')
+  else if(!uses.has(field))undisplayed.push({path,field,reason:notes.get(field)?.join('；')??'没有直接输入控件；需判断用途，不自动开放或归为系统字段'})
+ }
+ structure(definition.fields,'')
+ return {uses,groups,undisplayed}
 }
