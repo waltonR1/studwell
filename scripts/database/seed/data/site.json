@@ -25,6 +25,7 @@
   "pages": [
     {
       "key": "guide",
+      "parent": null,
       "name": "首页",
       "sortOrder": 100,
       "visible": true,
@@ -1273,6 +1274,7 @@
     },
     {
       "key": "overview",
+      "parent": null,
       "name": "项目介绍",
       "sortOrder": 200,
       "visible": true,
@@ -1615,6 +1617,7 @@
     },
     {
       "key": "installation",
+      "parent": null,
       "name": "安装与初始化",
       "sortOrder": 300,
       "visible": true,
@@ -1957,6 +1960,7 @@
     },
     {
       "key": "first_publication",
+      "parent": null,
       "name": "第一次发布",
       "sortOrder": 400,
       "visible": true,
@@ -2225,6 +2229,7 @@
     },
     {
       "key": "content",
+      "parent": null,
       "name": "页面与区块",
       "sortOrder": 500,
       "visible": true,
@@ -2577,6 +2582,7 @@
     },
     {
       "key": "media",
+      "parent": null,
       "name": "媒体管理",
       "sortOrder": 600,
       "visible": true,
@@ -2845,6 +2851,7 @@
     },
     {
       "key": "languages",
+      "parent": null,
       "name": "多语言",
       "sortOrder": 700,
       "visible": true,
@@ -3187,6 +3194,7 @@
     },
     {
       "key": "routing",
+      "parent": null,
       "name": "导航、路由与 SEO",
       "sortOrder": 800,
       "visible": true,
@@ -3529,6 +3537,7 @@
     },
     {
       "key": "publishing",
+      "parent": null,
       "name": "预览与发布",
       "sortOrder": 900,
       "visible": true,
@@ -3945,6 +3954,7 @@
     },
     {
       "key": "layout",
+      "parent": null,
       "name": "布局与导航",
       "sortOrder": 1000,
       "visible": true,
@@ -4657,6 +4667,7 @@
     },
     {
       "key": "scenes",
+      "parent": null,
       "name": "场景切换",
       "sortOrder": 1100,
       "visible": true,
@@ -5355,6 +5366,7 @@
     },
     {
       "key": "fields",
+      "parent": null,
       "name": "字段与集合",
       "sortOrder": 1200,
       "visible": true,
@@ -6695,6 +6707,7 @@
     },
     {
       "key": "media_demo",
+      "parent": null,
       "name": "图片与视频",
       "sortOrder": 1300,
       "visible": true,
@@ -7391,6 +7404,7 @@
     },
     {
       "key": "admin",
+      "parent": null,
       "name": "账号与权限",
       "sortOrder": 1400,
       "visible": true,
@@ -7659,6 +7673,7 @@
     },
     {
       "key": "settings",
+      "parent": null,
       "name": "系统设置",
       "sortOrder": 1500,
       "visible": true,
@@ -7927,6 +7942,7 @@
     },
     {
       "key": "tasks",
+      "parent": null,
       "name": "任务与日志",
       "sortOrder": 1600,
       "visible": true,
@@ -8195,6 +8211,7 @@
     },
     {
       "key": "architecture",
+      "parent": null,
       "name": "架构与目录",
       "sortOrder": 1700,
       "visible": true,
@@ -8537,6 +8554,7 @@
     },
     {
       "key": "extension",
+      "parent": null,
       "name": "模板开发",
       "sortOrder": 1800,
       "visible": true,
@@ -8805,6 +8823,7 @@
     },
     {
       "key": "theme",
+      "parent": null,
       "name": "主题与外壳",
       "sortOrder": 1900,
       "visible": true,
@@ -9147,6 +9166,7 @@
     },
     {
       "key": "database",
+      "parent": null,
       "name": "数据库与初始化",
       "sortOrder": 2000,
       "visible": true,
@@ -9563,6 +9583,7 @@
     },
     {
       "key": "operations",
+      "parent": null,
       "name": "部署与运维",
       "sortOrder": 2100,
       "visible": true,
@@ -9979,6 +10000,7 @@
     },
     {
       "key": "news",
+      "parent": null,
       "name": "新闻",
       "sortOrder": 2200,
       "visible": true,
@@ -10491,6 +10513,7 @@
     },
     {
       "key": "news_detail",
+      "parent": null,
       "name": "新闻详情",
       "sortOrder": 2300,
       "visible": true,
@@ -10561,6 +10584,7 @@
     },
     {
       "key": "careers",
+      "parent": null,
       "name": "招聘岗位",
       "sortOrder": 2400,
       "visible": true,
@@ -10969,6 +10993,7 @@
     },
     {
       "key": "contact",
+      "parent": null,
       "name": "咨询",
       "sortOrder": 2500,
       "visible": true,
@@ -11497,6 +11522,7 @@
     },
     {
       "key": "news_featured",
+      "parent": null,
       "name": "推荐新闻",
       "sortOrder": 2600,
       "visible": true,

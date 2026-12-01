@@ -53,7 +53,7 @@ const paired=z.object({draft:z.unknown(),published:z.unknown().nullable()})
 const siteSeedSchema=z.object({
  version:z.literal(1),
  languages:z.object({draft:siteLanguagesSchema,published:siteLanguagesSchema.nullable()}),
- pages:z.array(z.object({key:text,name:text,sortOrder:z.number().int().nonnegative(),visible:z.boolean(),draft:snapshot,published:snapshot.nullable()})),
+ pages:z.array(z.object({key:text,parent:text.nullable(),name:text,sortOrder:z.number().int().nonnegative(),visible:z.boolean(),draft:snapshot,published:snapshot.nullable()})),
  settings:z.object({basic:paired,header:paired,footer:paired}),
  routes:z.array(z.object({key:text,parent:text.nullable(),slug:z.string(),targetType:z.enum(['group','page']),page:text.nullable(),sortOrder:z.number().int().nonnegative(),enabled:z.boolean()})),
  seo:z.array(z.record(z.string(),z.unknown())),
@@ -64,7 +64,10 @@ const siteSeedSchema=z.object({
 export const site=siteSeedSchema.parse(data)
 export type SiteSeed=z.infer<typeof siteSeedSchema>
 
-export const websiteTemplateCatalog=templates.map(definition=>sectionTemplateRevisionSchema.parse(definition))
+// 目录说明与模板一起声明；说明不属于运行期模板修订合同。
+const templateSeeds=templates.map(({description,...definition})=>({description:z.string().trim().min(1).max(1000).parse(description),definition:sectionTemplateRevisionSchema.parse(definition)}))
+export const websiteTemplateCatalog=templateSeeds.map(template=>template.definition)
+export const templateDescriptions=Object.fromEntries(templateSeeds.map(template=>[template.definition.key,template.description]))
 export const templateDefinition=(key:string)=>websiteTemplateCatalog.find(template=>template.key===key)
 
 // 固定模板演示快照；编号只在样例内部关联，不引用运行库实体。
@@ -113,7 +116,22 @@ const initialWebsiteRenderers=renderers.map(row=>{
     return {...row,scope:row.scope as 'public'|'preview'}
 })
 
-const initialWebsitePageMenus=site.pages.map(page=>({code:'website_'+page.key,name:page.name,sortOrder:page.sortOrder}))
+// 后台菜单独立声明父级，不从官网 URL 或路由树推导；父菜单必须先于子菜单安装。
+function orderedWebsitePages(){
+ const pages=new Map(site.pages.map(page=>[page.key,page])),ordered:SiteSeed['pages']=[],visiting=new Set<string>(),visited=new Set<string>()
+ function visit(key:string,depth=1){
+  if(visiting.has(key)||depth>=MAX_MENU_DEPTH)throw Error('DB_SITE_MENU_HIERARCHY_INVALID')
+  const page=pages.get(key)
+  if(!page)throw Error('DB_SITE_MENU_HIERARCHY_INVALID')
+  visiting.add(key)
+  if(page.parent)visit(page.parent,depth+1)
+  visiting.delete(key)
+  if(!visited.has(key)){visited.add(key);ordered.push(page)}
+ }
+ for(const page of site.pages)visit(page.key)
+ return ordered
+}
+const initialWebsitePageMenus=orderedWebsitePages().map(page=>({code:'website_'+page.key,parentCode:page.parent?'website_'+page.parent:'page_maintenance',name:page.name,sortOrder:page.sortOrder}))
 
 async function seedWebsitePageMenus(tx:DatabaseTransaction) {
     const rows=await menuRepository.all(tx,true)
@@ -121,21 +139,23 @@ async function seedWebsitePageMenus(tx:DatabaseTransaction) {
     if(!parent){
         await menuRepository.insert(tx,{code:'page_maintenance',name:'页面维护',iconKey:'globe',pageKey:null,parentId:null,sortOrder:50,visible:true})
         parent=(await menuRepository.byCode(tx,'page_maintenance'))!
+        rows.push(parent)
     }
-    let cursor=parent,depth=0
-    const seen=new Set<bigint>()
-    let valid=true
-    while(cursor){
-        if(seen.has(cursor.id)||++depth>=MAX_MENU_DEPTH||cursor.pageKey!==null&&cursor.pageKey!=='website_page'){valid=false;break}
-        seen.add(cursor.id)
-        if(cursor.parentId===null)break
-        const ancestor=rows.find(row=>row.id===cursor!.parentId)
-        if(!ancestor){valid=false;break}
-        cursor=ancestor
-    }
-    for(const page of initialWebsitePageMenus){
+    for(const {parentCode,...page} of initialWebsitePageMenus){
         if(rows.some(row=>row.code===page.code))continue
-        await menuRepository.insert(tx,{...page,pageKey:'website_page',iconKey:'file-text',parentId:valid?parent.id:null,visible:true})
+        const intendedParent=rows.find(row=>row.code===parentCode)
+        let cursor=intendedParent,depth=0,valid=!!intendedParent
+        const seen=new Set<bigint>()
+        while(cursor){
+            if(seen.has(cursor.id)||++depth>=MAX_MENU_DEPTH||cursor.pageKey!==null&&cursor.pageKey!=='website_page'){valid=false;break}
+            seen.add(cursor.id)
+            if(cursor.parentId===null)break
+            const ancestor=rows.find(row=>row.id===cursor!.parentId)
+            if(!ancestor){valid=false;break}
+            cursor=ancestor
+        }
+        await menuRepository.insert(tx,{...page,pageKey:'website_page',iconKey:'file-text',parentId:valid?intendedParent!.id:null,visible:true})
+        rows.push((await menuRepository.byCode(tx,page.code))!)
     }
 }
 
@@ -179,7 +199,7 @@ export async function seedWebsiteTemplates(database:Database){return database.tr
  await lockSiteConfig(db)
  const actor=required((await db.select().from(adminUsers).where(eq(adminUsers.isRoot,true)))[0]);if(!actor.enabled||actor.deletedAt)throw Error('DB_TEMPLATE_ROOT_REQUIRED')
  const existing=new Set((await db.select({key:websiteTemplates.key}).from(websiteTemplates)).map(t=>t.key)),created:string[]=[]
- for(const definition of websiteTemplateCatalog){if(existing.has(definition.key))continue;const row=await withEntityIds(db,'website_templates',{key:definition.key,name:definition.name,description:'',previewSample:templateSamples[definition.key],enabledForNew:true,createdBy:actor.id,updatedBy:actor.id});await db.insert(websiteTemplates).values(row);await db.insert(websiteTemplateRevisions).values({templateId:row.id,version:1,definition});created.push(definition.key)}
+ for(const definition of websiteTemplateCatalog){if(existing.has(definition.key))continue;const row=await withEntityIds(db,'website_templates',{key:definition.key,name:definition.name,description:templateDescriptions[definition.key]!,previewSample:templateSamples[definition.key],enabledForNew:true,createdBy:actor.id,updatedBy:actor.id});await db.insert(websiteTemplates).values(row);await db.insert(websiteTemplateRevisions).values({templateId:row.id,version:1,definition});created.push(definition.key)}
  for(const definition of websiteTemplateCatalog)await db.update(websiteTemplates).set({previewSample:templateSamples[definition.key]}).where(and(eq(websiteTemplates.key,definition.key),isNull(websiteTemplates.previewSample)))
  return {created}
 })}
@@ -223,7 +243,13 @@ async function install(db:Database,storage:MediaStorage,actor:bigint){
  for(const category of site.business.categories){const item=await news.categorySave(actor,null,{...category,name:category.name},meta);ids.set('category:'+category.code,item.id)}
  for(const spec of site.business.news){let article=await news.save(actor,null,{slug:spec.slug,content:newsContentSchema.parse(remap(spec.published??spec.draft))},meta);if(spec.published)await news.publish(actor,article.id,{version:article.version,stateVersion:article.stateVersion,publishedReleaseId:article.publishedReleaseId},meta)
   if(spec.published&&!isDeepStrictEqual(spec.draft,spec.published)){article=await news.detail(actor,article.id);await news.save(actor,article.id,{version:article.version,slug:spec.slug,content:newsContentSchema.parse(remap(spec.draft))},meta)}}
- for(const spec of site.business.careers){let position=await careers.mutate(actor,meta,'create',null,{content:careerContentSchema.parse(remap(spec.published??spec.draft))});if(spec.published){position=await careers.mutate(actor,meta,'publish',position.id,{version:position.version,publishedReleaseId:position.publishedReleaseId});if(!isDeepStrictEqual(spec.draft,spec.published))await careers.mutate(actor,meta,'update',position.id,{version:position.version,content:careerContentSchema.parse(remap(spec.draft))})}}
+ for(const spec of site.business.careers){
+  const content=careerContentSchema.parse(remap(spec.published??spec.draft))
+  let position=await careers.mutate(actor,meta,'create',null,{content})
+  // 新建业务默认追加到末尾；离线安装随后保存声明的排序，再发布。
+  if(!isDeepStrictEqual(position.content,content))position=await careers.mutate(actor,meta,'update',position.id,{version:position.version,content})
+  if(spec.published){position=await careers.mutate(actor,meta,'publish',position.id,{version:position.version,publishedReleaseId:position.publishedReleaseId});if(!isDeepStrictEqual(spec.draft,spec.published))await careers.mutate(actor,meta,'update',position.id,{version:position.version,content:careerContentSchema.parse(remap(spec.draft))})}
+ }
  type Snapshot=SiteSeed['pages'][number]['draft']
  function temporaryLinks(value:unknown):unknown{
   if(Array.isArray(value))return value.map(temporaryLinks)

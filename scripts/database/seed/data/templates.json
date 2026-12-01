@@ -2,6 +2,7 @@
   {
     "key": "content.sidebar-nav",
     "name": "页内目录",
+    "description": "根据当前页区块标题生成页内目录，点击后定位到对应内容。",
     "allowedPages": "all",
     "dataSource": null,
     "fields": {
@@ -48,6 +49,7 @@
   {
     "key": "guide.document",
     "name": "指南文档",
+    "description": "展示指南文档的标题和正文，用于安装、配置、开发与运维说明。",
     "allowedPages": "all",
     "dataSource": null,
     "fields": {
@@ -85,6 +87,7 @@
   {
     "key": "guide.introduction",
     "name": "指南导语",
+    "description": "展示指南页面的标题、导语和介绍内容。",
     "allowedPages": "all",
     "dataSource": null,
     "fields": {
@@ -145,6 +148,7 @@
   {
     "key": "content.text",
     "name": "通用正文",
+    "description": "展示通用正文内容，用于补充栏目说明或介绍文字。",
     "allowedPages": "all",
     "dataSource": null,
     "fields": {
@@ -183,6 +187,7 @@
   {
     "key": "news.list",
     "name": "新闻列表",
+    "description": "按分类展示已发布新闻，并提供文章详情入口。",
     "allowedPages": "all",
     "dataSource": "news",
     "fields": {
@@ -297,6 +302,7 @@
   {
     "key": "news.article",
     "name": "新闻文章",
+    "description": "根据文章地址展示已发布新闻的标题、日期、封面和正文。",
     "allowedPages": "all",
     "dataSource": "news",
     "fields": {
@@ -316,6 +322,7 @@
   {
     "key": "home.news",
     "name": "首页新闻推荐",
+    "description": "展示已发布新闻推荐，并提供文章详情入口。",
     "allowedPages": "all",
     "dataSource": "news",
     "fields": {
@@ -397,6 +404,7 @@
   {
     "key": "careers.positionsSection",
     "name": "招聘岗位列表",
+    "description": "读取已发布招聘岗位，展示岗位职责、任职要求和咨询入口。",
     "allowedPages": "all",
     "dataSource": null,
     "fields": {
@@ -551,6 +559,7 @@
   {
     "key": "contact.detailsSection",
     "name": "联系信息与询盘",
+    "description": "展示公司联系渠道，并提供在线咨询表单。",
     "allowedPages": "all",
     "dataSource": null,
     "fields": {
@@ -926,6 +935,7 @@
   {
     "key": "guide.collection",
     "name": "能力卡片与集合",
+    "description": "以卡片集合展示能力介绍和配置的内容入口。",
     "allowedPages": "all",
     "dataSource": null,
     "fields": {
@@ -1113,6 +1123,7 @@
   {
     "key": "guide.media",
     "name": "图片与视频",
+    "description": "展示图片与视频素材，用于演示媒体内容的配置和呈现。",
     "allowedPages": "all",
     "dataSource": null,
     "fields": {
@@ -1278,6 +1289,7 @@
   {
     "key": "guide.structure",
     "name": "树形结构与字段",
+    "description": "按层级展示树形节点的标识、标题、数量和启用状态。",
     "allowedPages": "all",
     "dataSource": null,
     "fields": {
@@ -1451,6 +1463,7 @@
   {
     "key": "content.page-nav",
     "name": "同组页面导航",
+    "description": "按配置展示一组页面链接，支持自定义入口名称。",
     "allowedPages": "all",
     "dataSource": null,
     "fields": {
