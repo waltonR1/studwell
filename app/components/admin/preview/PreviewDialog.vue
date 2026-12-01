@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import {previewFrameState} from '~/utils/admin/preview/frame-state'
 import {useAdminSessionStore} from '~/stores/admin/session'
+import {safeAdminRedirect} from '~/utils/admin/auth/redirect'
 const session=useAdminSessionStore()
+const route=useRoute()
 const props=defineProps<{open:boolean;src?:string;title:string;description?:string;busy?:boolean;closeLabel?:string;article?:{content:unknown;locale:string}}>()
 const emit=defineEmits<{close:[]}>()
 const device=ref<'desktop'|'mobile'>('desktop')
@@ -19,6 +21,16 @@ function start(){
 }
 function fail(){clearTimeout(timer);status.value='failed'}
 function retry(){revision.value++;start()}
+function loaded(){
+ if(!props.open)return
+ // 服务端认证重定向会在 iframe 内完成，由外层接管认证页面。
+ let path:string|undefined
+ try{path=frame.value?.contentWindow?.location.pathname}catch{return}
+ if(path!=='/admin/login'&&path!=='/admin/change-password')return
+ clearTimeout(timer)
+ emit('close')
+ void navigateTo({path,query:{redirect:safeAdminRedirect(route.fullPath)}})
+}
 watch([()=>props.open,()=>props.src],start,{immediate:true})
 function postArticle(){
  if(!props.open||!props.article||!articleReady.value||!frame.value?.contentWindow)return
@@ -47,7 +59,7 @@ onBeforeUnmount(()=>{clearTimeout(timer);window.removeEventListener('message',re
    <p v-if="src&&status==='loading'" class="admin-help" role="status">正在加载预览…</p>
    <div v-else-if="status==='failed'" class="admin-help" role="alert">预览加载失败，请检查内容与权限后重试。<UButton class="admin-button" @click="retry">重新加载</UButton></div>
    <div v-show="status!=='failed'" class="website-preview-stage">
-    <iframe v-if="open&&src" ref="frame" :key="src+':'+revision" class="website-preview-frame" :class="{'is-mobile':device==='mobile'}" :src="src" :title="title" @error="fail" sandbox="allow-scripts allow-same-origin" />
+    <iframe v-if="open&&src" ref="frame" :key="src+':'+revision" class="website-preview-frame" :class="{'is-mobile':device==='mobile'}" :src="src" :title="title" @load="loaded" @error="fail" sandbox="allow-scripts allow-same-origin" />
    </div>
    <template #actions><slot name="actions" :ready="status==='ready'" /><UButton class="admin-button" :disabled="busy" @click="emit('close')">{{ closeLabel??'关闭' }}</UButton></template>
   </AdminCommonDialog>
