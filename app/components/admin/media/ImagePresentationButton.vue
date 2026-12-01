@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type {ImagePresentation,ImageRule} from '#shared/types/image-presentation'
 import ImagePresentationEditor from './ImagePresentationEditor.vue'
-const props=defineProps<{src:string;preset:ImageRule;modelValue?:ImagePresentation;disabled?:boolean}>()
+const props=defineProps<{src:string;kind?:'image'|'video';preset:ImageRule;modelValue?:ImagePresentation;disabled?:boolean}>()
 const emit=defineEmits<{'update:modelValue':[value:ImagePresentation]}>()
 const open=ref(false),draft=ref<ImagePresentation>()
 function edit(){
@@ -20,11 +20,11 @@ watch(()=>[props.src,props.preset,props.disabled,props.modelValue],close,{deep:t
 </script>
 <template>
  <div class="image-presentation-button">
-  <UButton type="button" class="admin-button" :disabled="disabled" @click="edit">调整图片</UButton>
+  <UButton type="button" class="admin-button" :disabled="disabled" @click="edit">{{ kind==='video'?'调整视频':'调整图片' }}</UButton>
   <Teleport v-if="open" to="#admin-main-content" defer>
    <div class="admin-module admin-view-page image-adjust-dialog">
-    <AdminCommonDialog :open="open" title="调整图片" description="拖动、缩放并预览效果，确认后应用到当前表单；保存表单后生效。" size="large" @close="close">
-     <ImagePresentationEditor v-model="draft" :src="src" :preset="preset" :disabled="disabled"/>
+    <AdminCommonDialog :open="open" :title="kind==='video'?'调整视频':'调整图片'" description="拖动、放大或缩小并预览效果，确认后应用到当前表单；保存表单后生效。" size="large" @close="close">
+     <ImagePresentationEditor v-model="draft" :src="src" :kind="kind" :preset="preset" :disabled="disabled"/>
      <template #actions>
       <UButton type="button" class="admin-button" @click="close">取消</UButton>
       <UButton type="button" class="admin-button admin-button-primary" :disabled="disabled" @click="apply">应用调整</UButton>

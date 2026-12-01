@@ -12,3 +12,5 @@ export interface DisplayImage {
   presentation?:ImagePresentation
   imagePreset?:ImageRule
 }
+
+export interface DisplayVideo {src:string;imagePreset?:ImageRule;presentation?:ImagePresentation}

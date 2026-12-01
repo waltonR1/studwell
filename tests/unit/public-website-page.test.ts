@@ -139,3 +139,13 @@ describe('公开页面正文', () => {
         expect(database.transaction).not.toHaveBeenCalled();
     });
 });
+
+it('发布投影保留视频规则与双端取景设置',async()=>{
+ const {createMediaRule}=await import('../../shared/utils/image-presentation')
+ const rule=createMediaRule('video'),presentation={desktop:{x:40,y:55,zoom:0.5},mobile:{x:50,y:50,zoom:1.2}}
+ const definition={kind:'group',label:'内容',fields:{video:{kind:'media',label:'视频',mediaKind:'video',imagePreset:rule}}}
+ mocks.release.mockResolvedValue({id:2n,content:snapshot([section('3',{definition,localized:localized({video:{mediaId:'11',presentation}})})])})
+ mocks.media.mockResolvedValue({id:11n,kind:'video',mime:'video/mp4',storageKey:'uploads/video.mp4'})
+ const result=await publicWebsitePage(database,'home',{locale:'en'})
+ expect(result.sections[0]!.content.video).toEqual({mediaId:'11',imagePreset:rule,presentation})
+})

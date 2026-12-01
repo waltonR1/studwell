@@ -83,5 +83,18 @@
       "loading": "A carregar vagas…",
       "error": "Não foi possível carregar as vagas. Tente novamente mais tarde."
     }
+  },
+  "mediaPlayer": {
+    "controls": "Controlos de vídeo",
+    "play": "Reproduzir",
+    "pause": "Pausar",
+    "seek": "Posição de reprodução",
+    "mute": "Silenciar",
+    "unmute": "Ativar som",
+    "volume": "Volume",
+    "fullscreen": "Ecrã inteiro",
+    "exitFullscreen": "Sair do ecrã inteiro",
+    "pip": "Imagem na imagem",
+    "error": "Não foi possível reproduzir o vídeo. Tente novamente."
   }
 }

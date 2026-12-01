@@ -83,5 +83,18 @@
       "loading": "Loading positions…",
       "error": "Could not load positions. Please try again later."
     }
+  },
+  "mediaPlayer": {
+    "controls": "Video controls",
+    "play": "Play",
+    "pause": "Pause",
+    "seek": "Playback position",
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "volume": "Volume",
+    "fullscreen": "Fullscreen",
+    "exitFullscreen": "Exit fullscreen",
+    "pip": "Picture in picture",
+    "error": "Unable to play the video. Please try again."
   }
 }

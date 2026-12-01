@@ -2,7 +2,7 @@
 import type {InjectionKey, MaybeRefOrGetter} from 'vue'
 import type {PublicPage, PublicSection} from '#shared/types/public/website'
 import {usePageContent} from './usePageContent'
-import {publicImage} from '~/utils/public/runtime/pageMedia'
+import {publicImage,publicVideo} from '~/utils/public/runtime/pageMedia'
 import type {DisplayImage} from '~/types/public/runtime/media'
 
 const pageKey: InjectionKey<ReturnType<typeof createPageContext>> = Symbol('published-page')
@@ -57,6 +57,11 @@ export function usePublishedSection<Data = unknown>() {
     if (!reference || !page) throw createError({statusCode: 500, statusMessage: 'Published media is unavailable'})
     return publicImage(reference, page.media, alt)!
   }
+  const video=(slot:string)=>{
+    const reference=section.value?.shared.media.find(media=>media.key===slot),page=context.snapshot.value?.page
+    if(!reference||!page)throw createError({statusCode:500,statusMessage:'Published media is unavailable'})
+    return publicVideo(reference,page.media)
+  }
   const data = computed(() => {
     const page = context.snapshot.value?.page
     return resolveSectionMedia(section.value?.content.data ?? {}, page?.media ?? {}) as Data
@@ -67,7 +72,7 @@ export function usePublishedSection<Data = unknown>() {
     if (typeof value !== 'string') throw createError({statusCode: 500, statusMessage: 'Published copy is unavailable'})
     return value.replace(/\{(\w+)\}/g, (match, name: string) => String(values[name] ?? match))
   }
-  return {section, nextSection, data, media, t, pageLabel,  snapshot: context.snapshot}
+  return {section, nextSection, data, media, video, t, pageLabel,  snapshot: context.snapshot}
 }
 
 // 字段定义已经由服务端校验；这里只把媒体引用适配成既有组件的输入。
@@ -78,7 +83,7 @@ export function resolveSectionMedia(value: unknown, media: PublicPage['media']):
   if ('mediaId' in object) {
     const reference = object as unknown as PublicSection['shared']['media'][number]
     if (!reference.mediaId) return null
-    if (media[reference.mediaId]?.kind === 'video') return media[reference.mediaId]!.src
+    if (media[reference.mediaId]?.kind === 'video') return publicVideo(reference,media)
     return publicImage(reference, media)!
   }
   if (object.src && typeof object.src === 'object' && 'mediaId' in object.src) {

@@ -7,15 +7,18 @@ const rule=defineModel<ImageRule>({required:true})
  <div class="template-rule-fields">
   <div class="template-rule-grid">
    <label>规则名称<UInput v-model="rule.label" :maxlength="200" :ui="{base:'admin-input'}" /></label>
-   <label>显示方式<AdminCommonSelectField v-model="rule.fit" label="图片显示方式" :items="[{value:'cover',label:'裁切填满'},{value:'contain',label:'完整显示'}]" :body-lock="false" /></label>
+   <label>模板默认显示方式<AdminCommonSelectField v-model="rule.fit" label="媒体默认显示方式" :items="[{value:'cover',label:'裁切填满'},{value:'contain',label:'完整显示'}]" :body-lock="false" /></label>
   </div>
+  <div class="template-rule-grid"><AdminCommonSwitchField :model-value="rule.backgroundEditable??false" label="允许调整留白背景色" layout="row" @update:model-value="rule.backgroundEditable=$event" /><label>留白背景色<UInput :model-value="rule.background??'transparent'" placeholder="transparent 或 #000000" :ui="{base:'admin-input'}" @update:model-value="rule.background=String($event)" /></label></div>
   <section class="template-image-rule-section">
    <h4>比例与取景</h4>
    <div class="template-rule-grid template-rule-grid-three">
     <label>电脑宽高比<UInput v-model.number="rule.desktopRatio" type="number" step="0.01" min="0.01" max="100" :ui="{base:'admin-input'}" /></label>
     <label>手机宽高比<UInput v-model.number="rule.mobileRatio" type="number" step="0.01" min="0.01" max="100" :ui="{base:'admin-input'}" /></label>
+    <label>最小缩放倍数<UInput :model-value="rule.minZoom??1" type="number" min="0.1" max="1" step="0.1" :ui="{base:'admin-input'}" @update:model-value="rule.minZoom=Number($event)" /></label>
     <label>最大缩放倍数<UInput v-model.number="rule.maxZoom" type="number" min="1" max="100" step="0.1" :ui="{base:'admin-input'}" /></label>
    </div>
+   <div class="template-rule-grid"><label>默认横向位置（%）<UInput :model-value="rule.defaultCrop?.x??50" type="number" min="0" max="100" :ui="{base:'admin-input'}" @update:model-value="rule.defaultCrop={x:Number($event),y:rule.defaultCrop?.y??50,zoom:1}" /></label><label>默认纵向位置（%）<UInput :model-value="rule.defaultCrop?.y??50" type="number" min="0" max="100" :ui="{base:'admin-input'}" @update:model-value="rule.defaultCrop={x:rule.defaultCrop?.x??50,y:Number($event),zoom:1}" /></label></div>
    <div class="template-rule-grid"><AdminCommonSwitchField v-model="rule.mobileEditable" label="单独调整手机取景" layout="row" /><AdminCommonSwitchField v-model="rule.overlay" label="启用遮罩" layout="row" /></div>
   </section>
   <section v-for="effect in (['opacity','brightness'] as const)" :key="effect" class="template-image-rule-section">

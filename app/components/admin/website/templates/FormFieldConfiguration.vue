@@ -4,6 +4,7 @@ import type {FormField} from '#shared/types/admin/section-form'
 import type {SectionContentDefinition} from '#shared/types/website/section-template'
 import {contentField,fieldPath} from '#shared/utils/admin/section-form-paths'
 import FieldConfiguration from './FieldConfiguration.vue'
+import {createMediaRule} from '#shared/utils/image-presentation'
 import ImageRuleFields from './ImageRuleFields.vue'
 const props=defineProps<{field:FormField;definition:SectionContentDefinition;base?:string;uses?:Map<object,string[]>}>()
 const emit=defineEmits<{change:[]}>()
@@ -34,11 +35,13 @@ function update(target:object,key:string,value:unknown){
    <p v-if="field.kind==='number'&&(field.min!==undefined||field.max!==undefined)" class="admin-help">表单另有固定输入范围：{{ field.min??'不限' }} 至 {{ field.max??'不限' }}。下方数据规则用于内容校验。</p>
    <p v-if="'shared' in field&&field.shared" class="admin-help">内容值在各语言间同步；显示名称和帮助说明属于后台表单配置。</p>
    <p v-if="usage.length>1" class="admin-help">共用数据约束：{{ usage.join('；') }}。修改下方约束会影响这些控件，显示名称和输入方式分别维护。</p>
-   <FieldConfiguration v-if="contract&&(contract.imagePreset||['text','link','list','tree'].includes(contract.kind)||contract.min!==undefined||contract.max!==undefined)" :model-value="contract" :path="'fields.'+path" />
+   <FieldConfiguration v-if="contract&&(contract.kind==='media'||contract.imagePreset||['text','link','list','tree'].includes(contract.kind)||contract.min!==undefined||contract.max!==undefined)" :model-value="contract" :path="'fields.'+path" />
    <FieldConfiguration v-if="field.kind==='lines'&&contract?.kind==='list'" :model-value="contract.item" :path="'fields.'+path+'.0'" />
-   <template v-if="field.kind==='slot'&&slot?.imagePreset"><details><summary>共享图片显示与取景规则</summary><ImageRuleFields v-model="slot.imagePreset" /></details><p class="admin-help">此处与“共享图片”标签中的同一槽位共用规则。</p></template>
+   <UButton v-if="field.kind==='slot'&&slot&&!slot.imagePreset" type="button" class="admin-button" @click="slot.imagePreset=createMediaRule(slot.kind)">开放共享媒体取景设置</UButton>
+   <template v-if="field.kind==='slot'&&slot?.imagePreset"><details><summary>共享媒体显示与取景规则</summary><ImageRuleFields v-model="slot.imagePreset" /></details><p class="admin-help">此处与“共享图片”标签中的同一槽位共用规则。</p></template>
    <template v-if="field.kind==='bannerImages'">
     <p class="admin-help">图片、视频及封面通过同一个横幅媒体控件维护；条目标识和引用字段自动处理。</p>
+    <FieldConfiguration v-if="field.videoPath&&contentField(definition,field.videoPath)" :model-value="contentField(definition,field.videoPath)!" :path="'fields.'+field.videoPath" />
     <FieldConfiguration v-if="contentField(definition,field.path+'.0.'+field.imagePath)" :model-value="contentField(definition,field.path+'.0.'+field.imagePath)!" :path="'fields.'+field.path+'.0.'+field.imagePath" />
    </template>
    <template v-if="field.kind==='collection'">

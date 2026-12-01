@@ -19,10 +19,9 @@ export function assertTemplateConfiguration(next:SectionTemplateRevision,previou
  function check(field:SectionField){
   if(field.label.length>200||field.min!==undefined&&field.max!==undefined&&field.min>field.max)throw invalid('字段名称或上下限无效。')
   if(['list','text'].includes(field.kind)&&[field.min,field.max].some(value=>value!==undefined&&(!Number.isInteger(value)||value<0)))throw invalid('文本长度和列表数量必须为非负整数。')
-  if(field.imagePreset&&(field.kind!=='media'||field.mediaKind==='video'))throw invalid('图片规则只能配置在图片字段上。')
+  if(field.imagePreset&&field.kind!=='media')throw invalid('媒体展示规则只能配置在媒体字段上。')
   if(field.fields)for(const [key,child] of Object.entries(field.fields)){if(['__proto__','constructor','prototype'].includes(key))throw invalid('字段路径包含禁止的名称。');check(child)}
   if(field.item)check(field.item)
  }
  check(next.fields)
- if(next.mediaSlots.some(slot=>slot.kind==='video'&&slot.imagePreset))throw invalid('视频槽位不能配置图片规则。')
 }

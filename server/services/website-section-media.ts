@@ -17,7 +17,7 @@ export async function assertSectionMedia(db:DatabaseExecutor,definition:Pick<Sec
  const slots=websiteSectionUpdateSchema.shape.shared.parse(shared).media
  if(slots.length!==definition.mediaSlots.length||new Set(slots.map(slot=>slot.key)).size!==slots.length||definition.mediaSlots.some(slot=>!slots.some(value=>value.key===slot.key&&value.name===slot.name)))fail('媒体字段与模板合同不一致。')
  const refs:Array<{id:string;kind:'image'|'video'}>=[]
- for(const slot of slots){const field=definition.mediaSlots.find(field=>field.key===slot.key)!;if(slot.presentation&&(field.kind==='video'||!field.imagePreset||!imagePresentationSchema(field.imagePreset).safeParse(slot.presentation).success))fail('图片展示设置不符合模板规则。');if(slot.mediaId)refs.push({id:slot.mediaId,kind:field.kind})}
+ for(const slot of slots){const field=definition.mediaSlots.find(field=>field.key===slot.key)!;if(slot.presentation&&(!field.imagePreset||!imagePresentationSchema(field.imagePreset).safeParse(slot.presentation).success))fail('媒体展示设置不符合模板规则。');if(slot.mediaId)refs.push({id:slot.mediaId,kind:field.kind})}
  function visit(field:SectionField,value:unknown){
   if(field.optional&&value===undefined)return
   if(field.kind==='tree'){for(const [key,child] of Object.entries(field.fields))visit(child,(value as Record<string,unknown>)?.[key]);const children=(value as {children?:unknown})?.children;if(Array.isArray(children))for(const child of children)visit(field,child);return}

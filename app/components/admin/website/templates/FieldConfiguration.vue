@@ -1,6 +1,7 @@
 <!-- 显示一个数据字段的约束；展示分组由实际表单布局决定。 -->
 <script setup lang="ts">
 import type {SectionField} from '#shared/types/website/section-template'
+import {createMediaRule} from '#shared/utils/image-presentation'
 import ImageRuleFields from './ImageRuleFields.vue'
 const field=defineModel<SectionField>({required:true})
 defineProps<{path:string}>()
@@ -20,7 +21,8 @@ defineProps<{path:string}>()
      <label v-if="field.maxDepth!==undefined">最大层级<UInput class="template-field-input" v-model.number="field.maxDepth" type="number" min="1" :ui="{base:'admin-input'}" /></label>
     </div>
    </div>
-   <details v-if="field.imagePreset" class="template-field-image"><summary>图片显示与取景规则</summary><ImageRuleFields v-model="field.imagePreset" /></details>
+   <UButton v-if="field.kind==='media'&&!field.imagePreset" type="button" class="admin-button" @click="field.imagePreset=createMediaRule(field.mediaKind??'image')">开放媒体取景设置</UButton>
+   <details v-if="field.imagePreset" class="template-field-image"><summary>媒体显示与取景规则</summary><ImageRuleFields v-model="field.imagePreset" /></details>
   </div>
  </details>
 </template>

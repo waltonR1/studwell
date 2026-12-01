@@ -83,5 +83,18 @@
       "loading": "Cargando vacantes…",
       "error": "No se pudieron cargar las vacantes. Inténtalo más tarde."
     }
+  },
+  "mediaPlayer": {
+    "controls": "Controles de vídeo",
+    "play": "Reproducir",
+    "pause": "Pausar",
+    "seek": "Posición de reproducción",
+    "mute": "Silenciar",
+    "unmute": "Activar sonido",
+    "volume": "Volumen",
+    "fullscreen": "Pantalla completa",
+    "exitFullscreen": "Salir de pantalla completa",
+    "pip": "Imagen en imagen",
+    "error": "No se puede reproducir el vídeo. Inténtalo de nuevo."
   }
 }

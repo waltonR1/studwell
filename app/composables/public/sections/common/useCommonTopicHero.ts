@@ -5,9 +5,7 @@ import { usePageBreadcrumbs } from '~/composables/public/runtime/usePageBreadcru
 export function useCommonTopicHero() {
   const { t: contentText, data, snapshot } = usePublishedSection<ColumnHeroData>();
   const page = computed(() => data.value.topics[0]);
-  const video = computed<{
-    src: string;
-  } | undefined>(() => 'heroVideo' in data.value && typeof data.value.heroVideo === 'string' ? { src: data.value.heroVideo } : undefined);
+  const video=computed(()=>typeof data.value.heroVideo==='string'?{src:data.value.heroVideo}:data.value.heroVideo??undefined);
   const structure = computed(() => snapshot.value?.structure);
   const title = computed(() => contentText('title'));
   const breadcrumbItems = usePageBreadcrumbs(structure, title);

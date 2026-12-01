@@ -83,5 +83,18 @@
       "loading": "Chargement des postes…",
       "error": "Impossible de charger les postes. Réessayez plus tard."
     }
+  },
+  "mediaPlayer": {
+    "controls": "Commandes vidéo",
+    "play": "Lire",
+    "pause": "Pause",
+    "seek": "Position de lecture",
+    "mute": "Couper le son",
+    "unmute": "Activer le son",
+    "volume": "Volume",
+    "fullscreen": "Plein écran",
+    "exitFullscreen": "Quitter le plein écran",
+    "pip": "Image dans l’image",
+    "error": "Impossible de lire la vidéo. Réessayez."
   }
 }

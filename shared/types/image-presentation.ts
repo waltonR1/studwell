@@ -1,4 +1,4 @@
-// 图片展示规则来自数据库模板修订或模块图片规则；算法只消费规则值。
+// 图片和视频共用展示参数；沿用 imagePreset 存储键，不引入第二份取景合同。
 export interface ImageCrop {
     x: number;
     y: number;
@@ -9,6 +9,7 @@ export interface ImagePresentation {
     desktop?: ImageCrop;
     mobile?: ImageCrop;
     opacity?: number;
+    background?: string;
     brightness?: number
 }
 
@@ -25,6 +26,10 @@ export interface ImageRule {
     desktopRatio: number;
     mobileRatio: number;
     mobileEditable: boolean;
+    minZoom?: number;
+    background?: string;
+    backgroundEditable?: boolean;
+    defaultCrop?: {x:number;y:number;zoom:1};
     maxZoom: number;
     opacity: ImageEffectRule;
     brightness: ImageEffectRule;

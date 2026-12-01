@@ -9,6 +9,7 @@ import {valueAt,fieldPath,collectionRows,collectionStructureError,contentField} 
 import LinkTargetSelect from '~/components/admin/website/shared/LinkTargetSelect.vue'
 import CollectionTableField from './CollectionTableField.vue'
 import BannerMediaField from './BannerMediaField.vue'
+import VideoMediaField from '~/components/admin/media/VideoMediaField.vue'
 import ImageMediaField from '~/components/admin/media/ImageMediaField.vue'
 import type {ImageReference,MediaSelection} from '#shared/types/image-presentation'
 import type {LocalizedSections} from '~/types/admin/website-section-editors'
@@ -80,7 +81,7 @@ function number(field:ValueField,value:string|number){emit('change',field,props.
    </div>
    <div v-else-if="field.kind==='slot'" class="section-form-media">
     <ImageMediaField v-if="definition.mediaSlots.find(slot=>slot.key===field.key)?.kind==='image'" :field="`${sectionId}-shared-${field.key}`" :label="field.label" :model-value="shared.media.find(slot=>slot.key===field.key)??{mediaId:null}" :image-preset="definition.mediaSlots.find(slot=>slot.key===field.key)?.imagePreset" :disabled="disabled||readonly" @update:model-value="emit('media',field.key,$event)"/>
-    <AdminMediaPicker v-else :field="`${sectionId}-shared-${field.key}`" :label="field.label" :model-value="shared.media.find(slot=>slot.key===field.key)?.mediaId??null" kind="video" :disabled="disabled||readonly" @update:model-value="emit('media',field.key,$event)"/>
+    <VideoMediaField v-else :field="`${sectionId}-shared-${field.key}`" :label="field.label" :model-value="shared.media.find(slot=>slot.key===field.key)??{mediaId:null}" :image-preset="definition.mediaSlots.find(slot=>slot.key===field.key)?.imagePreset" :disabled="disabled||readonly" @update:model-value="emit('media',field.key,$event)"/>
     <p class="admin-help">此图片或视频各语言共用。</p>
    </div>
    <BannerMediaField v-else-if="field.kind==='bannerImages'&&field.videoPath" :field="field" :model-value="modelValue" :locale="locale" :definition="definition" :shared="shared" :config="config" :section-id="sectionId" :media-key="mediaKey" :banner-name="bannerName" :disabled="disabled" :readonly="readonly" @replace="emit('replace',$event)"/>
@@ -90,7 +91,7 @@ function number(field:ValueField,value:string|number){emit('change',field,props.
     <AdminMediaPicker v-if="!topics.length" :field="`${sectionId}-${locale}-banner-new`" :label="field.label" :model-value="null" kind="image" :disabled="disabled" @update:model-value="emit('banner',field,null,$event)"/>
    </div>
    <ImageMediaField v-else-if="field.kind==='media'&&field.mediaKind!=='video'" :field="`${sectionId}-${locale}-${path(field)}`" :label="field.label" :model-value="(read(field) as ImageReference|undefined)??{mediaId:null}" :image-preset="contentField(definition,path(field))?.imagePreset" :disabled="disabled||readonly" @update:model-value="emit('change',field,basePath,$event)"/>
-   <AdminMediaPicker v-else-if="field.kind==='media'" :field="`${sectionId}-${locale}-${path(field)}`" :label="field.label" :model-value="(read(field) as {mediaId?:string|null}|undefined)?.mediaId??null" kind="video" :disabled="disabled||readonly" @update:model-value="emit('change',field,basePath,{mediaId:$event})"/>
+   <VideoMediaField v-else-if="field.kind==='media'" :field="`${sectionId}-${locale}-${path(field)}`" :label="field.label" :model-value="(read(field) as ImageReference|undefined)??{mediaId:null}" :image-preset="contentField(definition,path(field))?.imagePreset" :disabled="disabled||readonly" @update:model-value="emit('change',field,basePath,$event)"/>
    <div v-else-if="field.kind==='lines'" class="section-form-lines">
     <strong>{{ field.label }}</strong>
     <div v-for="(line,index) in lines(field)" :key="index" class="section-form-line">

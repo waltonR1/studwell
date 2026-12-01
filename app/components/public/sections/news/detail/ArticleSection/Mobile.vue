@@ -129,7 +129,7 @@ const { newsPath, article, localePath, headings } = useNewsDetailArticleSection(
   outline: 2px solid var(--color-brand-red);
   outline-offset: 3px;
 }
-.news-body-figure :deep(.news-image), .news-body-figure :deep(img) {
+.news-body-figure :deep(.news-image), .news-body-figure :deep(.media-photo) {
   height: auto;
 }
 .news-body-figure figcaption {

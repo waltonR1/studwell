@@ -69,7 +69,7 @@ onBeforeUnmount(() => {
   <div class="brand-loader" :class="{ 'is-leaving': leaving }" role="status" aria-live="polite">
     <!-- 与 Header 共用透明 PNG，按设备像素密度选择清晰资源。 -->
     <div class="brand-loader-mark">
-      <SiteImage
+      <SiteImage class="brand-loader-image" natural-size
         v-if="brandLogo" :image="brandLogo"
         width="300"
         height="110"
@@ -86,12 +86,12 @@ onBeforeUnmount(() => {
 .brand-loader { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; background: var(--color-brand-paper); transition: transform 450ms cubic-bezier(.76, 0, .24, 1); animation: brand-loader-failsafe 0s 6s forwards; }
 .brand-loader.is-leaving { transform: translateY(-100%); }
 .brand-loader-mark { display: grid; justify-items: center; gap: 28px; }
-.brand-loader-mark img { display: block; width: clamp(210px, 22vw, 300px); height: auto; object-fit: contain; animation: brand-logo-reveal 750ms cubic-bezier(.22, 1, .36, 1) both; }
+.brand-loader-image { display: block; width: clamp(210px, 22vw, 300px); height: auto; object-fit: contain; animation: brand-logo-reveal 750ms cubic-bezier(.22, 1, .36, 1) both; }
 .brand-loader-rule { display: block; width: 64px; height: 2px; background: var(--color-brand-red); transform-origin: left center; animation: brand-rule-reveal 900ms ease both; }
 /* 客户端脚本异常时也不永久遮挡 SSR 正文；迟到的初始化直接跳过品牌开场。 */
 @keyframes brand-loader-failsafe { to { visibility: hidden; pointer-events: none; } }
 @keyframes brand-logo-reveal { from { clip-path: inset(0% 100% 0% 0%); opacity: .2; transform: translateY(12px); } to { clip-path: inset(0%); opacity: 1; transform: translateY(0); } }
 @keyframes brand-rule-reveal { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 /* 系统减少动态效果：不播放 Logo 和揭幕位移。 */
-@media (prefers-reduced-motion: reduce) { .brand-loader { transition: none; } .brand-loader-mark img, .brand-loader-rule { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .brand-loader { transition: none; } .brand-loader-image, .brand-loader-rule { animation: none; } }
 </style>

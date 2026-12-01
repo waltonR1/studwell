@@ -17,6 +17,9 @@ const index=computed(()=>{
 })
 const image=computed(()=>index.value===null?null:valueAt(topics.value[index.value],props.field.imagePath+'.mediaId') as string|null??null)
 const video=computed(()=>valueAt(props.modelValue[props.locale],props.field.videoPath!+'.mediaId') as string|null|undefined)
+const videoPreset=computed(()=>contentField(props.definition,props.field.videoPath!)?.imagePreset)
+const videoPresentation=computed(()=>valueAt(props.modelValue[props.locale],props.field.videoPath!+'.presentation') as ImagePresentation|undefined)
+function changeVideoPresentation(value:ImagePresentation){if(!props.disabled&&!props.readonly&&videoPreset.value)emit('replace',editImagePresentation(props.modelValue,props.locale,props.field.videoPath!,videoPreset.value,value))}
 const imagePath=computed(()=>`${props.field.path}.${index.value??0}.${props.field.imagePath}`)
 const preset=computed(()=>contentField(props.definition,imagePath.value)?.imagePreset)
 const presentation=computed(()=>index.value===null?undefined:valueAt(topics.value[index.value],props.field.imagePath+'.presentation') as ImagePresentation|undefined)
@@ -36,6 +39,7 @@ function cover(id:string|null){
 <template>
  <div class="banner-media-field">
   <AdminMediaPicker :field="`${sectionId}-${locale}-banner-media`" :label="field.label" :model-value="video||image" kind="any" :selected-kind="video?'video':'image'" :disabled="disabled||readonly" @select="select"/>
+  <ImagePresentationButton v-if="video&&videoPreset&&session.can('content.media.read')" kind="video" :src="adminMediaFileUrl(video)" :preset="videoPreset" :model-value="videoPresentation" :disabled="disabled||readonly" @update:model-value="changeVideoPresentation" />
   <AdminMediaPicker v-if="video" :field="`${sectionId}-${locale}-banner-cover`" label="视频封面（可选）" :model-value="image" kind="image" :disabled="disabled||readonly" @update:model-value="cover"/>
   <ImagePresentationButton v-if="preset&&image&&session.can('content.media.read')" :key="`${locale}-${image}`" :src="adminMediaFileUrl(image)" :preset="preset" :model-value="presentation" :disabled="disabled||readonly" @update:model-value="changePresentation"/>
  </div>

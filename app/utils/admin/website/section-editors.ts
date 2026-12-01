@@ -45,6 +45,7 @@ export function editBannerMedia(localized:LocalizedSections,locale:SiteLocale,in
  const next=selection?.kind==='video'
   ? JSON.parse(JSON.stringify(localized)) as LocalizedSections
   : editBannerImage(localized,locale,index,mediaKey,selection?.id??null,references)
- assignAt(next[locale],references.videoPath,{mediaId:selection?.kind==='video'?selection.id:null})
+ const mediaId=selection?.kind==='video'?selection.id:null
+ if(valueAt(next[locale],references.videoPath+'.mediaId')!==mediaId)assignAt(next[locale],references.videoPath,{mediaId})
  return next
 }

@@ -7,7 +7,7 @@ import { createSSRApp, computed, defineComponent, h, ref } from 'vue'
 import { transpileModule, ModuleKind } from 'typescript'
 import { describe, expect, it } from 'vitest'
 import { resolveContentLocale } from '../../app/utils/public/runtime/locale'
-import {containImageOffset,resolveImagePresentation} from '../../shared/utils/image-presentation'
+import {containImageOffset,resolveImagePresentation,responsiveMediaStyle} from '../../shared/utils/image-presentation'
 
 // Compile the real SFC: no Vue plugin or Nuxt server needed for this rendering contract.
 const require = createRequire(import.meta.url)
@@ -16,7 +16,7 @@ const compiled = compileScript(descriptor, { id: 'site-image', inlineTemplate: t
 const source = transpileModule(compiled.content, { compilerOptions: { module: ModuleKind.CommonJS } }).outputText
 function component(language: string) {
   const module = { exports: {} as { default: ReturnType<typeof defineComponent> } }
-  const localRequire = (id: string) => id.includes('runtime/locale') ? { resolveContentLocale } : id.includes('utils/image-presentation')?{containImageOffset,resolveImagePresentation}:require(id)
+  const localRequire = (id: string) => id.includes('runtime/locale') ? { resolveContentLocale } : id.includes('utils/image-presentation')?{containImageOffset,resolveImagePresentation,responsiveMediaStyle}:require(id)
   new Function('require', 'module', 'exports', 'computed', 'useI18n', source)(localRequire, module, module.exports, computed, () => ({ locale: ref(language) }))
   return module.exports.default
 }
@@ -61,4 +61,23 @@ it('直接消费未登记的数据库图片规则，不按预设代称覆盖',as
  const html=await render({image:{src:'/custom.jpg',alt:'Custom',imagePreset:rule,presentation:{opacity:1}}})
  expect(html).toContain('object-fit:cover')
  expect(html).toContain('opacity:0.6')
+})
+
+it('按模板固定方式缩小时，画框背景固定且媒体在框内缩放',async()=>{
+ const rule={...imageRules.photo,minZoom:0.1,background:'#ffffff',backgroundEditable:true}
+ const html=await render({image:{src:'/photo.jpg',alt:'缩小图片',imagePreset:rule,presentation:{desktop:{x:50,y:50,zoom:0.5},mobile:{x:50,y:50,zoom:1}}},class:'media-photo'})
+ expect(html).toContain('site-image-frame media-photo')
+ expect(html).toContain('background:#ffffff')
+ expect(html).toContain('--media-desktop-fit:cover')
+ expect(html).toContain('--media-desktop-zoom:0.5')
+ expect(html).toContain('--media-mobile-fit:cover')
+ expect(html).toContain('scale:var(--media-zoom)')
+})
+
+it('自然尺寸画框使用原始尺寸比例，单独缩小手机图片不改变桌面外框比例',async()=>{
+ const rule={...imageRules.photo,minZoom:0.1,desktopRatio:16/9,mobileRatio:9/16}
+ const html=await render({image:{src:'/bag.jpg',alt:'包装',imagePreset:rule,presentation:{mobile:{x:50,y:50,zoom:0.5}}},width:210,height:340,naturalSize:true,class:'packaging-photo'})
+ expect(html).toContain('site-image-frame packaging-photo')
+ expect(html).toContain('--frame-desktop-ratio:'+210/340)
+ expect(html).toContain('--frame-mobile-ratio:'+210/340)
 })

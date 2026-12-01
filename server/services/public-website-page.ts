@@ -61,7 +61,7 @@ export async function projectWebsiteSnapshot(tx:DatabaseExecutor,key:string,loca
   const resolve = createPublicMediaResolver(tx)
   const reference = async (value: PublicImageReference, kind: 'image' | 'video', preset?: PublicImageReference['imagePreset']): Promise<PublicImageReference> => {
     if (value.mediaId) media[value.mediaId] = await resolve(value.mediaId, kind)
-    return {mediaId: value.mediaId, ...(kind === 'image' ? {imagePreset: preset , ...(value.presentation ? {presentation: value.presentation} : {})} : {})}
+    return {mediaId: value.mediaId, ...(preset ? {imagePreset: preset , ...(value.presentation ? {presentation: value.presentation} : {})} : {})}
   }
   const visit = async (field: SectionField, value: unknown): Promise<PublicContentValue> => {
     if (field.kind === 'link') return resolveTarget(value as LinkTarget|null)
@@ -90,7 +90,7 @@ export async function projectWebsiteSnapshot(tx:DatabaseExecutor,key:string,loca
     for (const value of section.shared.media) {
       const slot = slots.find(slot => slot.key === value.key)
       if (!slot) throw new ApiError('INTERNAL_ERROR')
-      if (value.presentation && (slot.kind === 'video' || !slot.imagePreset || !imagePresentationSchema(slot.imagePreset).safeParse(value.presentation).success)) throw new ApiError('INTERNAL_ERROR')
+      if (value.presentation && (!slot.imagePreset || !imagePresentationSchema(slot.imagePreset).safeParse(value.presentation).success)) throw new ApiError('INTERNAL_ERROR')
       shared.media.push({key: value.key, ...await reference(value, slot.kind, slot.imagePreset)})
     }
     rendererPaths ??= websiteRendererPaths(tx, 'public')

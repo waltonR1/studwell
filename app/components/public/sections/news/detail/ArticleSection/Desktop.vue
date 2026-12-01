@@ -92,7 +92,7 @@ const { newsPath, article, localePath, headings } = useNewsDetailArticleSection(
 .news-detail-body > p { margin-top: 20px; font-size: var(--text-lead); line-height: var(--leading-body); overflow-wrap: anywhere; }
 .news-detail-body > :first-child { margin-top: 0; }
 .news-body-figure { margin: 32px 0; }
-.news-body-figure :deep(.news-image), .news-body-figure :deep(img) { height: auto; }
+.news-body-figure :deep(.news-image), .news-body-figure :deep(.media-photo) { height: auto; }
 .news-body-figure figcaption { margin-top: 12px; color: var(--color-brand-muted); font-size: var(--text-small); line-height: var(--leading-body); overflow-wrap: anywhere; }
 .news-detail-source { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--rule); color: var(--color-brand-muted); font-size: var(--text-small); line-height: var(--leading-body); }
 @media (max-width:767px) {

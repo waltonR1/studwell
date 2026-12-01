@@ -6,6 +6,7 @@ import {computed,createSSRApp,defineComponent,h,type Component} from 'vue'
 import {transpileModule,ModuleKind} from 'typescript'
 import {expect,it} from 'vitest'
 import {contentField,fieldPath} from '../../shared/utils/admin/section-form-paths'
+import {createMediaRule} from '../../shared/utils/image-presentation'
 import {templateConfigurationFields} from '../../app/utils/admin/website/template-configuration'
 import type {SectionTemplate} from '../../shared/types/website/section-template'
 import type {SectionFormDefinition} from '../../shared/types/admin/section-form'
@@ -18,6 +19,7 @@ function component(name:string):Component{
  const source=transpileModule(compiled.content,{compilerOptions:{module:ModuleKind.CommonJS}}).outputText
  const module={exports:{} as {default:Component}}
  new Function('require','module','exports','computed',source)((id:string)=>{
+  if(id.includes('utils/image-presentation'))return {createMediaRule}
   if(id.includes('section-form-paths'))return {contentField,fieldPath}
   if(id.includes('template-configuration'))return {templateConfigurationFields}
   if(id==='./ImageRuleFields.vue')return {__esModule:true,default:empty}

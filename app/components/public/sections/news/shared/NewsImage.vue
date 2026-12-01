@@ -14,5 +14,5 @@ withDefaults(defineProps<{ image: NewsImage; priority?: boolean; sizes?: string 
 <style scoped>
 /* 保留既有新闻图片的裁切和动画选择器，不添加加载切换特效。 */
 .news-image { width: 100%; height: 100%; min-height: 0; overflow: hidden; }
-.news-image img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.news-image .media-photo { display: block; width: 100%; height: 100%; object-fit: cover; }
 </style>

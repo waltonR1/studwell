@@ -18,7 +18,7 @@ const tabs=computed(()=>[
  ...(!draft.value?.id?[{label:'组件与导入',value:'connection',slot:'connection'}]:[]),
  {label:'基础设置',value:'general',slot:'general',disabled:!draft.value?.definition},
  {label:'字段设置',value:'fields',slot:'fields',disabled:!draft.value?.definition},
- {label:'共享图片',value:'media',slot:'media',disabled:!draft.value?.definition},
+ {label:'共享媒体',value:'media',slot:'media',disabled:!draft.value?.definition},
 ])
 const allowedPages=computed({get:()=>draft.value?.definition?.allowedPages==='all'?'all':draft.value?.definition?.allowedPages.join(', ')??'',set:value=>{if(draft.value?.definition)draft.value.definition.allowedPages=value.trim()==='all'?'all':value.split(',').map(key=>key.trim()).filter(Boolean)}})
 </script>
@@ -73,9 +73,9 @@ const allowedPages=computed({get:()=>draft.value?.definition?.allowedPages==='al
        </section>
       </template>
       <template #media>
-       <section v-if="draft.definition" class="template-config-section"><header><h3>共享图片规则</h3><p>区块内字段的图片规则在“字段设置”中维护。</p></header>
+       <section v-if="draft.definition" class="template-config-section"><header><h3>共享媒体规则</h3><p>区块内字段的图片规则在“字段设置”中维护。</p></header>
         <template v-for="slot in draft.definition.mediaSlots" :key="slot.key"><details v-if="slot.imagePreset" class="template-rule-panel"><summary><span>{{ slot.name }}</span><code>{{ slot.key }}</code></summary><ImageRuleFields v-model="slot.imagePreset" /></details></template>
-        <AdminCommonDataState v-if="!draft.definition.mediaSlots.some(slot=>slot.imagePreset)" state="empty" title="没有共享图片规则" description="此模板未设置共享图片槽位，或只使用内容字段中的图片。" />
+        <AdminCommonDataState v-if="!draft.definition.mediaSlots.some(slot=>slot.imagePreset)" state="empty" title="没有共享媒体规则" description="此模板未设置共享媒体取景规则，或使用内容字段中的媒体。" />
        </section>
       </template>
 
