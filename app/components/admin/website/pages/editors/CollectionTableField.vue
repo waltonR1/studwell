@@ -1,12 +1,13 @@
 <!-- 集合表格展示：编辑事务由 useCollectionTableEditor 管理，父表单通过事件接收已确认内容。 -->
 <script setup lang="ts">
+import type {SiteLocale} from '#shared/schemas/admin/site-settings'
 import {adminMediaFileUrl} from '~/api/admin/media'
 import {useCollectionTableEditor} from '~/composables/admin/website/useCollectionTableEditor'
 import type {MediaSelection} from '#shared/types/image-presentation'
 import type {CollectionEdit,CollectionEditorRow} from '~/utils/admin/website/collection-editor'
 import type {BannerImagesField,CollectionField,ListAction,SectionFormProps,ValueField} from '~/types/admin/website-section-forms'
 import type {LocalizedSections} from '~/types/admin/website-section-editors'
-const props=withDefaults(defineProps<SectionFormProps&{field:CollectionField;basePath?:string;listTitle?:string;listDescription?:string}>(),{basePath:''})
+const props=withDefaults(defineProps<SectionFormProps&{locales?: readonly SiteLocale[];field:CollectionField;basePath?:string;listTitle?:string;listDescription?:string}>(),{basePath:''})
 const emit=defineEmits<{
  'update:modelValue':[value:LocalizedSections]
  'update:media':[key:string,value:MediaSelection]

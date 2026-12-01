@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type {SiteLocale} from '#shared/schemas/admin/site-settings'
 import type {SectionFormProps,BannerImagesField} from '~/types/admin/website-section-forms'
 import type {LocalizedSections} from '~/types/admin/website-section-editors'
 import {valueAt,contentField} from '~/utils/admin/website/section-forms'
@@ -7,7 +8,7 @@ import ImagePresentationButton from '~/components/admin/media/ImagePresentationB
 import {adminMediaFileUrl} from '~/api/admin/media'
 import {useAdminSessionStore} from '~/stores/admin/session'
 import type {ImagePresentation} from '#shared/types/image-presentation'
-const props=defineProps<SectionFormProps&{field:BannerImagesField}>()
+const props=defineProps<SectionFormProps&{locales?: readonly SiteLocale[];field:BannerImagesField}>()
 const emit=defineEmits<{replace:[value:LocalizedSections]}>()
 const session=useAdminSessionStore()
 const topics=computed(()=>valueAt(props.modelValue[props.locale],props.field.path) as Array<Record<string,unknown>>??[])

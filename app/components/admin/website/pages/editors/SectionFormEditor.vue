@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type {SiteLocale} from '#shared/schemas/admin/site-settings'
 import {useAdminNavigationTargetsStore} from '~/stores/admin/navigation-targets'
 import type {MediaSelection} from '#shared/types/image-presentation'
 import SectionFormFields from './SectionFormFields.vue'
@@ -6,7 +7,7 @@ import type {SectionFormProps,ValueField,CollectionField,BannerImagesField,ListA
 import type {LocalizedSections} from '~/types/admin/website-section-editors'
 import {editBannerImage} from '~/utils/admin/website/section-editors'
 import {changeFormValue,changeFormList,fieldPath,sectionFormLinkErrors} from '~/utils/admin/website/section-forms'
-const props=defineProps<SectionFormProps>()
+const props=defineProps<SectionFormProps & {locales?: readonly SiteLocale[]}>()
 // 同一表单的递归字段共享查询；退出表单时释放，不跟随页面草稿生命周期。
 const navigationTargets=useAdminNavigationTargetsStore()
 onBeforeUnmount(navigationTargets.reset)
@@ -52,7 +53,7 @@ function banner(field:BannerImagesField,index:number|null,value:string|null){
  <div class="section-editor-panels">
   <AdminCommonFeedback v-if="pageMessage" tone="error">{{ pageMessage }}</AdminCommonFeedback>
   <section v-for="group in config.groups" :key="group.title" :class="isTableGroup(group)?undefined:'section-editor-panel'"><h3 v-if="!isTableGroup(group)">{{ group.title }}</h3><p v-if="group.help&&!isTableGroup(group)" class="admin-help">{{ group.help }}</p>
-   <SectionFormFields :fields="group.fields" :list-title="isTableGroup(group)?group.title:undefined" :list-description="isTableGroup(group)?group.help:undefined" :model-value="modelValue" :locale="locale" :definition="definition" :shared="shared" :config="config" :locales="locales" :section-id="sectionId" :media-key="mediaKey" :banner-name="bannerName" :disabled="disabled" :readonly="readonly" @change="change" @list="list" @media="media" @banner="banner" @replace="replace" @validation="validation"/>
+   <SectionFormFields :fields="group.fields" :list-title="isTableGroup(group)?group.title:undefined" :list-description="isTableGroup(group)?group.help:undefined" :model-value="modelValue" :locale="locale" :definition="definition" :shared="shared" :config="config" :locales="props.locales" :section-id="sectionId" :media-key="mediaKey" :banner-name="bannerName" :disabled="disabled" :readonly="readonly" @change="change" @list="list" @media="media" @banner="banner" @replace="replace" @validation="validation"/>
   </section>
  </div>
 </template>
