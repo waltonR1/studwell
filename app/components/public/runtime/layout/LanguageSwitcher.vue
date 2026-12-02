@@ -96,7 +96,7 @@ onBeforeUnmount(() => { destroyed = true; clearTimeout(closeTimer); if (dialog.v
 .header-language { position: relative; display: flex; align-items: center; flex: none; margin-left: auto; min-height: 44px; padding: 12px; border: 0; background: transparent; color: var(--header-fg, inherit); font-family: var(--font-sans); font-size: var(--text-small); font-weight: var(--font-weight-semibold); gap: 9px; transition: background-color 200ms ease, color 200ms ease; }
 .header-language::after { content: ''; position: absolute; bottom: 3px; left: 12px; right: 12px; height: 2px; background: var(--header-accent, var(--color-brand-red)); transform: scaleX(0); transform-origin: left; transition: transform 220ms ease; }
 .header-language:active, .header-language:focus-visible { background: var(--header-hover-bg, transparent); color: var(--header-fg, var(--color-brand-red)); }
-.header-language[aria-expanded="true"] { background: #fff; color: var(--color-brand-red); }
+.header-language[aria-expanded="true"] { background: transparent; color: var(--header-fg, inherit); }
 .header-language[aria-expanded="true"]::after { background: currentColor; }
 
 .header-language[aria-expanded="true"]::after, .header-language:focus-visible::after { transform: scaleX(1); }
