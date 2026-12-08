@@ -4,6 +4,7 @@ import {DEFAULT_PASSWORD_POLICY} from '#shared/config/admin/password'
 import {isPasswordLengthValid} from '#shared/utils/admin/password'
 import {useAdminRequestStore} from '~/stores/admin/request'
 import {safeAdminRedirect} from '~/utils/admin/auth/redirect'
+import {getAdminRequestFailure} from '~/utils/admin/request/errors'
 import {useAdminToast} from '~/composables/admin/interaction/useAdminToast'
 import {useAdminUnsavedGuard} from '~/composables/admin/forms/useAdminUnsavedGuard'
 import {useAdminSessionStore} from '~/stores/admin/session'
@@ -110,7 +111,10 @@ export function useAdminAuthForm(props: Readonly<{
             }
         } catch (cause) {
             if (disposed) return
-            error.value = api.message(cause)
+            const failure = getAdminRequestFailure(cause)
+            error.value = props.mode === 'password' && failure?.code === 'INVALID_INPUT' && failure.fields?.length
+                ? failure.fields.join('；')
+                : api.message(cause)
             await refreshSession().catch(() => {
             })
         } finally {

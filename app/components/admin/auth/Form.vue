@@ -44,7 +44,7 @@ const {
                                   aria-describedby="admin-new-password-help admin-new-password-error"/>
         <span id="admin-new-password-help" class="admin-auth-field-help">请输入 {{
             policy.minLength
-          }}–{{ policy.maxLength }} 个字符。</span><span id="admin-new-password-error"
+          }}–{{ policy.maxLength }} 个字符，建议避免使用常见或已泄露的弱口令。</span><span id="admin-new-password-error"
                                                         class="admin-field-error" aria-live="polite">{{
             fieldErrors.newPassword
           }}</span></label>
