@@ -1,0 +1,47 @@
+server {
+    listen @LISTEN@80;
+    server_name @DOMAIN@ @WWW@;
+    location ^~ /.well-known/acme-challenge/ { root /var/www/acme; }
+    location / { return 301 https://@DOMAIN@$request_uri; }
+}
+server {
+    listen @LISTEN@443 ssl;
+    server_name @WWW@;
+    ssl_certificate @CERT@;
+    ssl_certificate_key @KEY@;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    return 301 https://@DOMAIN@$request_uri;
+}
+server {
+    listen @LISTEN@443 ssl;
+    http2 on;
+    server_name @DOMAIN@;
+    ssl_certificate @CERT@;
+    ssl_certificate_key @KEY@;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:STUDWELL_SSL:10m;
+    ssl_session_timeout 10m;
+    ssl_session_tickets off;
+    server_tokens off;
+    access_log /var/log/nginx/studwell-access.log;
+    error_log /var/log/nginx/studwell-error.log;
+    client_max_body_size 200m;
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Port $server_port;
+        proxy_set_header Forwarded "";
+        proxy_set_header Connection "";
+        proxy_connect_timeout 10s;
+        proxy_send_timeout 120s;
+        proxy_read_timeout 120s;
+        proxy_buffering on;
+        proxy_request_buffering on;
+        proxy_cache off;
+    }
+}

@@ -1,0 +1,1 @@
+studwell ALL=(studwell-app) NOPASSWD: /usr/local/libexec/studwell/runtime-cwd.sh

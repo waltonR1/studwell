@@ -26,6 +26,7 @@
     "db:samples": "npm run db -- samples",
     "db:site": "npm run db -- site",
     "db:check": "npm run db -- check",
+    "db:check:ready": "npm run db -- check --require-ready",
     "db:generate": "npm run db -- generate",
     "db:migrate": "npm run db -- migrate",
     "db:sync:rbac": "npm run db -- sync:rbac",

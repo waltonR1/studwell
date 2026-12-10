@@ -1,0 +1,27 @@
+[Unit]
+Description=STUDWELL Website and Task Worker
+After=network.target mysql.service
+Requires=mysql.service
+StartLimitIntervalSec=60
+StartLimitBurst=5
+[Service]
+Type=simple
+User=studwell
+Group=studwell
+WorkingDirectory=/srv/studwell/current
+Environment="PATH=/usr/local/bin:/usr/bin:/bin"
+EnvironmentFile=/srv/studwell/config/runtime.env
+ExecStart=/usr/local/bin/npm start
+Restart=on-failure
+RestartSec=5s
+KillMode=control-group
+KillSignal=SIGTERM
+TimeoutStopSec=60s
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=studwell
+[Install]
+WantedBy=multi-user.target

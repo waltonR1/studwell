@@ -1,0 +1,9 @@
+[Unit]
+Description=STUDWELL Daily Backup Timer
+[Timer]
+OnCalendar=*-*-* 03:00:00 Asia/Shanghai
+Persistent=true
+AccuracySec=1min
+Unit=studwell-backup.service
+[Install]
+WantedBy=timers.target

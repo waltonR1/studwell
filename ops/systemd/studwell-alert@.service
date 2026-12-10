@@ -1,0 +1,11 @@
+[Unit]
+Description=STUDWELL Failure Email for %i
+After=network-online.target
+Wants=network-online.target
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/studwell/notify-failure.sh %i
+TimeoutStartSec=45s
+NoNewPrivileges=true
+PrivateTmp=true
+UMask=0077

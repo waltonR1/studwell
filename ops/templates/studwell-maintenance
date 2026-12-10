@@ -1,0 +1,1 @@
+studwell ALL=(root) NOPASSWD: /usr/bin/systemctl stop studwell.service, /usr/bin/systemctl start studwell.service

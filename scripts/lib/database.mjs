@@ -7,13 +7,14 @@ import { parseArgs } from 'node:util'
 import { parse } from 'dotenv'
 
 export function parseDatabaseCommand(args) {
-  const {values,positionals}=parseArgs({args,options:{help:{type:'boolean',short:'h'},'dry-run':{type:'boolean'},'media-root':{type:'string'}},allowPositionals:true})
+  const {values,positionals}=parseArgs({args,options:{help:{type:'boolean',short:'h'},'dry-run':{type:'boolean'},'media-root':{type:'string'},'require-ready':{type:'boolean'}},allowPositionals:true})
   if(values.help||!args.length)return {action:'help'}
   const action=positionals.join(' ')
   if(!['init','site','samples','migrate','check','generate','sync:rbac'].includes(action))throw new Error('DB_COMMAND_INVALID')
   if(values['media-root']!==undefined&&(action!=='site'||!values['media-root'].trim()))throw new Error('DB_OPTIONS_INVALID')
   if(values['dry-run']!==undefined&&['check','generate'].includes(action))throw new Error('DB_OPTIONS_INVALID')
-  return {action,dryRun:values['dry-run']===true,...(values['media-root']?{mediaRoot:values['media-root']}:{})}
+  if(values['require-ready']!==undefined&&action!=='check')throw new Error('DB_OPTIONS_INVALID')
+  return {action,dryRun:values['dry-run']===true,...(values['media-root']?{mediaRoot:values['media-root']}:{}),...(values['require-ready']?{requireReady:true}:{})}
 }
 
 function readEnv(path) {

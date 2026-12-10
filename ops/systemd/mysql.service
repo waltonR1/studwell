@@ -1,0 +1,17 @@
+[Unit]
+Description=MySQL 8.4 Server
+After=network.target
+[Service]
+Type=notify
+User=mysql
+Group=mysql
+Environment=LD_LIBRARY_PATH=/opt/mysql/compat
+RuntimeDirectory=mysqld
+RuntimeDirectoryMode=0755
+ExecStart=/opt/mysql/current/bin/mysqld --defaults-file=/etc/mysql/my.cnf
+Restart=on-failure
+RestartSec=5s
+TimeoutStartSec=180s
+TimeoutStopSec=180s
+[Install]
+WantedBy=multi-user.target

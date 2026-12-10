@@ -16,6 +16,7 @@ const help=[
 '  npm run db:samples               # 可选展示样例',
 '  npm run db:migrate               # 已有库升级',
 '  npm run db:check                 # 只读核验',
+'  npm run db:check:ready           # 只读核验，待迁移时返回失败',
 '  npm run db:generate              # 生成 SQL',
 '  npm run db:sync:rbac             # 同步权限菜单',
 '',
@@ -72,7 +73,7 @@ try{
     console.log('[DB] 当前数据库：'+identity.name)
     const manifest=readMigrationManifest(fileURLToPath(new URL('drizzle',root)))
     const state=await readMigrationHistory(client.pool,manifest)
-    requireMigrationState(state,['init','migrate','check'].includes(command.action))
+    requireMigrationState(state,['init','migrate','check'].includes(command.action)&&!command.requireReady)
     const ready=state.every(item=>item.status==='applied')
     if(command.action==='init')console.log('[DB] 系统安装计划',{migrations:state.filter(item=>item.status!=='applied').map(item=>item.tag),system:'必要系统数据与 Root'})
     if(command.action==='site'){

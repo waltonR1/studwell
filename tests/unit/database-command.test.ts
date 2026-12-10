@@ -9,6 +9,16 @@ import { parseDatabaseCommand, loadDatabaseEnvironment, resolveDatabaseTarget, n
 
 const env = { NODE_ENV: 'test', NUXT_DATABASE_URL: 'mysql://app:fixture@localhost/studwell_dev', DATABASE_MIGRATION_URL: 'mysql://migration:fixture@127.0.0.1/studwell_dev', TEST_DATABASE_URL: 'mysql://test:fixture@localhost/studwell_test', TEST_DATABASE_NAME: 'studwell_test' }
 describe('数据库统一命令',()=>{
+ it('部署检查要求迁移就绪，普通检查仍可预览待迁移',()=>{
+  const command=parseDatabaseCommand(['check','--require-ready'])
+  expect(command).toMatchObject({action:'check',requireReady:true})
+  const pending=[{tag:'0001_next',status:'pending'}]
+  expect(()=>requireMigrationState(pending,true)).not.toThrow()
+  expect(()=>requireMigrationState(pending,!command.requireReady)).toThrow('DB_MIGRATION_REQUIRED')
+  expect(()=>requireMigrationState([{tag:'0001_next',status:'applied'}],false)).not.toThrow()
+  for(const action of ['init','migrate','site','samples','generate','sync:rbac'])expect(()=>parseDatabaseCommand([action,'--require-ready'])).toThrow('DB_OPTIONS_INVALID')
+ })
+
  it.each(['init','site','samples','migrate','check','generate','sync:rbac'])('%s 直接使用本站连接',action=>{
   expect(parseDatabaseCommand([action])).toMatchObject({action,dryRun:false})
  })
