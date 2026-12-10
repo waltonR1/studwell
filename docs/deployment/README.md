@@ -28,6 +28,9 @@ DOMAIN="$SITE.test"           # 公网换成真实域名，例如 example.com
 WWW="www.$DOMAIN"
 BASE="/srv/$SITE"
 DOWNLOAD_DIR="$HOME/install-packages"
+APP_PORT=3000                 # Node 回环端口；同机各站不能重复
+PREVIEW_PORT=80               # 仅本地 IP HTTP 预览；第二站可用 8082
+BACKUP_TIME=03:00:00          # 每日北京时间；各站错开执行
 ```
 
 REPO_PATH 必须填写真实仓库，不含末尾 .git。DOMAIN 与站点标识是独立参数；修改域名要同步 hosts/DNS、证书、Nginx 和后台 Origin。新会话要恢复这些变量，切换账号时也一样。
@@ -39,12 +42,111 @@ REPO_PATH 必须填写真实仓库，不含末尾 .git。DOMAIN 与站点标识�
 | 参数/资源 | 在何处使用 | 上线前核对 |
 | --- | --- | --- |
 | 主域名与 www、公网 IPv4 | DNS、Nginx、证书、Origin | A 记录一致；只有 IPv6 全链路可用才发布 AAAA |
-| 管理员固定出口 CIDR、云控制台 | 云安全组、UFW、SSH | 22 限管理来源；80/443 公开；3000/3306 不公开 |
+| 管理员固定出口 CIDR、云控制台 | 云安全组、UFW、SSH | 22 限管理来源；80/443 公开；APP_PORT/3306 不公开 |
 | 独立备份服务器及 SSH 指纹 | 第 12.3 节 SFTP 加密仓库 | 不与网站同一主机/磁盘，容量足够，可独立取回 |
 | 告警发件邮箱、SMTP 凭据、收件负责人 | 第 12.4 节 | 支持实际 TLS 端口，收件人能接收并处理故障 |
 | RPO / RTO、维护窗口 | 备份频率、恢复演练 | 填写可容许损失与恢复时长，以实际演练验证 |
 
-单机架构：浏览器 → HTTPS Nginx → 127.0.0.1:3000 Node/Worker → 127.0.0.1:3306 MySQL。媒体、删除暂存和搜索目录位于 release 外。本文固定应用/数据库端口，多个站点同机运行需另行规划端口、资源与隔离。
+单机架构：浏览器 → HTTPS Nginx → 127.0.0.1:APP_PORT Node/Worker → 127.0.0.1:3306 MySQL。媒体、删除暂存和搜索目录位于 release 外。单站 APP_PORT 默认 3000；同机多站按下节先规划，再逐站执行。
+
+### 1.1 同一服务器部署多个项目：先分配资源
+
+下面是通用规划示例，不是某台服务器的运行记录；公网域名须换成自己的真实域名。可以部署任意两个或三个项目，但每个 SITE 在整台服务器上必须唯一，包括同一项目的不同环境。
+
+| 资源 | Sinocem 示例 | Studwell 示例 | Pana 示例 |
+| --- | --- | --- | --- |
+| SITE / 部署账号 | sinocem | studwell | pana |
+| 运行账号 | sinocem-app | studwell-app | pana-app |
+| 根目录 / systemd 服务 | /srv/sinocem / sinocem.service | /srv/studwell / studwell.service | /srv/pana / pana.service |
+| APP_PORT，仅回环 | 3000 | 3001 | 3002 |
+| 本机 HTTPS 域名 | sinocem.test | studwell.test | pana.test |
+| 正式域名示例，共用 80/443 | sinocem.example.com | studwell.example.com | pana.example.com |
+| 本地 IP HTTP 预览端口 | 80 | 8081 | 8082 |
+| 正式数据库 | sinocem_production | studwell_production | pana_production |
+| DB 用户前缀 | sinocem_app / sinocem_migration / sinocem_backup | studwell_app / studwell_migration / studwell_backup | pana_app / pana_migration / pana_backup |
+| 本地备份目录 | /srv/sinocem/backups | /srv/studwell/backups | /srv/pana/backups |
+| 每日备份时间（北京时间） | 03:00 | 03:15 | 03:30 |
+
+**端口分三类，不要全部改成同一个数字。** 各 Node/Worker 使用不同 APP_PORT，始终绑定 127.0.0.1；所有站点的 Nginx 域名入口共用 80/443，通过 server_name 和 HTTPS SNI 分流（[Nginx 说明](https://nginx.org/en/docs/http/server_names.html)），不需要让用户在 HTTPS 地址后加应用端口。共享一套 MySQL 时，所有站点都连接回环 3306，通过库名与受限账号区分，不为每个数据库再装一个 MySQL。
+
+同一 IP 的 `http://IP/` 无法判断用户要哪个站点。本地预览因此使用不同 PREVIEW_PORT：第一站 `http://VM_IP/en`，后续站 `http://VM_IP:8081/en`、`http://VM_IP:8082/en`。每个监听地址与端口只能有一个 default_server；模板仅改变 IP 预览的监听端口，域名 HTTP 仍共用 80。IP 后台依然返回 403；后台走各自 HTTPS 域名。公网模板不提供 IP 预览入口，不开放 8081/8082。
+
+**各站独立，共享服务只安装一次。** 每个站点使用独立 Git 仓库/只读 Deploy Key、Linux 账号、配置、release、媒体、搜索、DB 账号、证书、Nginx 文件和日志前缀。每个 DB 用户只授予本库 `站点名_环境.*` 权限，不授予 `*.*` 或其他站点；用户名按 SITE 唯一，不能用一套运行凭据连接所有库。同一项目的 staging 与 production 若同机部署，也需不同 SITE，例如 acmestg 与 acmeprod。
+
+新服务器先按第 2–5 节安装一次系统基础环境、Node、MySQL 和 Nginx。添加后续站点时，核对已有版本、资源、时间及防火墙即可；仅按第 3 节新增该站账号/目录/管理公钥，然后从第 6 节为该站建立 Git 认证并继续第 7–13 节。不重装数据库、不重置 MySQL root、不覆盖 /etc/mysql/my.cnf 或 mysql.service、不重启共享 MySQL，也不覆盖共享 SSH、journald、logrotate 或其他站的配置。共享服务升级、重启和整机重启都会影响全部站点，必须统一安排维护窗口。
+
+### 1.2 生成多站配置与逐站安装
+
+以下以在已有服务器上新增 pana 为例；先在其独立 Linux 部署账号中恢复本次 SITE、MODE、REPO_PATH、DOMAIN 等变量。第 7 节生成命令使用本次三个参数，而不是改原仓库或手工搜索替换所有数字：
+
+```bash
+# 第 1 节规划参数；同机实际使用前先检查是否占用。
+APP_PORT=3002
+PREVIEW_PORT=8082
+BACKUP_TIME=03:30:00
+sudo ss -lntp
+systemctl list-timers --all --no-pager
+# 在完成第 6 节拉取本站代码之后，替换第 7 节的生成命令执行。
+APP_PORT="$APP_PORT" PREVIEW_PORT="$PREVIEW_PORT" BACKUP_TIME="$BACKUP_TIME" \
+  bash ops/render-site.sh "$SITE" "$PKG"
+```
+
+生成器保留旧的两参数用法，默认 3000 / 80 / 03:00:00。自定义参数会写入 runtime.env.example 的 NITRO_PORT、maintenance.env.example 的 APP_PORT、两个 Nginx 模板的 proxy_pass、本地 IP 预览监听及本站 backup.timer。应用端口和预览端口必须不同；实际占用仍需用 ss 和 Nginx 配置检查，生成器不会停止占用者。BACKUP_TIME 使用 24 小时 HH:MM:SS。目标已存在时拒绝覆盖；更新已部署工具先生成到新的审核目录，保留原配置及回退副本，不覆盖运行配置。
+
+继续第 8–10 节时，SQL 与四份配置必须全部属于本站。runtime.env 的 NITRO_PORT 与 maintenance.env 的 APP_PORT 必须一致，NUXT_ADMIN_ORIGIN 必须为本站 `https://域名`。启动后核对 health 检查的是本站端口，不能把其他站返回的 200 当成发布成功。第二站仍使用自己的 systemd User/Group、WorkingDirectory、EnvironmentFile 和日志标识。
+
+配置第 11 节时，每站安装自己的 `/etc/nginx/sites-available/$SITE` 和对应链接，不覆盖 nginx.conf、其他站点或已经在用的 default 链接。新增 vhost 后执行 nginx -t，再 reload；既有监听不变时无需重启 Nginx。reload 返回只说明已发送重载请求，等新 worker 接管后再验证证书及页面；失败查 journal，不关闭 TLS 校验。证书 SAN 只需覆盖本站主域名及其 www，每站单独 Certbot cert-name 与 webroot 续期配置；共享 /var/www/acme 可以，但不能停整个 Nginx 给第二站做 standalone 签发。
+
+**已有 Nginx 的公网第二站，首次签发改用临时 HTTP webroot vhost。** 在第 11.2 节跳过 stop nginx 和 standalone 命令，先设置 DOMAIN/WWW/LISTEN，确认域名解析和公网 80 可达。下面仅创建本站尚不存在的配置：
+
+```bash
+WWW="www.$DOMAIN"
+LISTEN=''
+sudo install -d -m 0755 /var/www/acme
+if sudo test -e "/etc/nginx/sites-available/$SITE" || sudo test -L "/etc/nginx/sites-available/$SITE" || sudo test -e "/etc/nginx/sites-enabled/$SITE" || sudo test -L "/etc/nginx/sites-enabled/$SITE"; then
+  echo '本站配置已存在：停止，先核对，不覆盖已有配置。' >&2
+  exit 1
+fi
+printf 'server {\n listen 80;\n server_name %s %s;\n location ^~ /.well-known/acme-challenge/ { root /var/www/acme; }\n location / { return 503; }\n}\n' "$DOMAIN" "$WWW" | sudo tee "/etc/nginx/sites-available/$SITE" >/dev/null
+sudo ln -s "/etc/nginx/sites-available/$SITE" "/etc/nginx/sites-enabled/$SITE"
+sudo nginx -t
+sudo systemctl reload nginx
+```
+
+等待本站临时 vhost 接管，按第 11.4 节创建 challenge 探针并从外网验证主域名及 www 都能读到预期内容，再签发；此时不安装 HTTPS 最终模板。验证通过后：
+
+```bash
+sudo /snap/bin/certbot certonly --webroot -w /var/www/acme --dry-run --cert-name "$DOMAIN" -d "$DOMAIN" -d "$WWW"
+sudo /snap/bin/certbot certonly --webroot -w /var/www/acme --cert-name "$DOMAIN" -d "$DOMAIN" -d "$WWW"
+CERT="/etc/letsencrypt/live/$DOMAIN/fullchain.pem"
+KEY="/etc/letsencrypt/live/$DOMAIN/privkey.pem"
+```
+
+按第 11.4 节先验证 challenge 从外网可达，临时 vhost 重载生效后再签发，失败保留其他站服务。第 11.3 节以 production 模板替换本站临时文件，沿用已有链接（跳过 ln -s 和删除 default），nginx -t 后 reload（跳过 restart），验证本站证书与所有既有站点。然后完成第 11.4 节续期及 hook。这样添加第二站不会为了签证书停掉第一站。参数及前提可核对 [Certbot webroot 说明](https://eff-certbot.readthedocs.io/en/stable/using.html#webroot)。
+
+本地部署者的 hosts 为每个域名添加同一 VM_IP，并分别生成/安装各站叶证书；其他局域网设备无需修改 DNS/hosts，使用各自 IP 预览端口。只为本地预览开放实际使用的端口，并限定局域网来源，例如第二站：
+
+```bash
+# 仅本地分支；LAN_IF/LAN_CIDR 与第 2 节的实际网络一致。
+sudo ufw allow in on "$LAN_IF" from "$LAN_CIDR" to any port "$PREVIEW_PORT" proto tcp
+sudo ufw status verbose
+```
+
+Node APP_PORT 和 MySQL 3306 均不开放给局域网或公网。云安全组只公开域名入口 80/443，管理 SSH 限制来源；不因新增站点而放开应用端口。
+
+### 1.3 多站备份、恢复与共同故障范围
+
+各站使用各自的 backup.service/timer、维护锁、备份 DB 账号和 `/srv/$SITE/backups/$SITE-时间戳`。备份只停止本站应用及 Worker，MySQL 和其他站继续运行；不能在本站备份脚本中 stop mysql 或 stop nginx。脚本锁按站点隔离，不能阻止另一站同时构建、备份或恢复。
+
+按实测耗时错开 timer，示例相隔 15 分钟只是起点；大站备份、压缩、构建与 restic 上传也要避开彼此的资源高峰。共享主机仍需人工协调发布/备份窗口，现有脚本不提供跨站总锁或自动排队。任务未结束时不要仅凭预约时间已过就启动另一项重负载维护。
+
+离机备份按站点分开 SFTP 账号/chroot/repo、上传私钥和 restic 密码，快照 tag 与 SITE 一致；例如各自 `站点名-backup:/repo`，不要把不同站都写入同一个 `/repo` 账号而误用同一密码或 prune 策略。备份端保留规则、容量、独立密码保管及取回演练也按站验收。每日备份各自巡检新鲜度，不能以 A 站上传成功证明 B 站有离机副本。
+
+恢复时只操作已确认的目标库、持久目录和本站服务；检查归档 metadata 的 database、hostname、release_path 与目标映射，不对整台 MySQL 实例执行覆盖恢复。隔离演练的 3307/3011 默认端口全机同一时刻只能用一组，另一演练发现占用应退出或另行规划；不能抢占另一个恢复进程。不同库/目录只是权限与操作边界，多个站仍共享内核、磁盘、MySQL 和 Nginx，整机故障会同时影响全部站点。
+
+每站按第 12.4 节安装独立 monitor/alert 配置，HTTP 探针 URL 必须是本站域名，CHECK_UNITS、BACKUP_ROOT、OFFSITE_STAMP 都指向本站；监测端保持各自负责人和外部告警。监测模板的磁盘阈值反映同一文件系统的总占用，应同时评估所有站的 releases、node_modules、媒体、备份、MySQL 和日志增长。资源不足时不要并行构建多个站，也不能仅以“当前能打开页面”判断生产容量足够。
+
+上线/新增站点后，从外部逐个验证：域名及 www 跳转、各自 Cookie/Origin 和后台权限、页面与媒体、应用进程 cwd/端口、跨库访问拒绝、各站备份及独立恢复。若安排整机重启，再逐站确认自动启动和 timer；验证新站时也要复查旧站，防止错误 vhost、共享服务改动或端口占用影响既有业务。
 
 ## 2. 准备服务器和网络（选择一个分支）
 
@@ -120,7 +222,7 @@ Server 若使用 networkd，则合并现有 Netplan 配置，保留正确的地�
 
 ### 2.2 公网服务器
 
-购买 Ubuntu Server LTS x86_64 云主机；配置 VPC、固定公网地址或云厂商的弹性公网 IP，保持厂商提供的 DHCP/路由/cloud-init 配置。公网 IP 可能经 NAT 映射，并非服务器本地网卡上的地址，不应直接将公网 IP 写入 Nginx listen。安全组入站：80/443 面向业务访问者，22 仅管理固定 IP/CIDR 或 VPN/堡垒机；禁止 3000/3306。出站需软件源、GitHub、DNS、NTP、ACME 等实际依赖。域名 A 指向公网 IPv4，只有已配置并验证 IPv6 才发布 AAAA。www 同样解析。中国大陆地域上线前向服务商核实备案、域名及接入合规要求；按实际部署地域确认适用要求。
+购买 Ubuntu Server LTS x86_64 云主机；配置 VPC、固定公网地址或云厂商的弹性公网 IP，保持厂商提供的 DHCP/路由/cloud-init 配置。公网 IP 可能经 NAT 映射，并非服务器本地网卡上的地址，不应直接将公网 IP 写入 Nginx listen。安全组入站：80/443 面向业务访问者，22 仅管理固定 IP/CIDR 或 VPN/堡垒机；禁止各站 APP_PORT 和 3306。出站需软件源、GitHub、DNS、NTP、ACME 等实际依赖。域名 A 指向公网 IPv4，只有已配置并验证 IPv6 才发布 AAAA。www 同样解析。中国大陆地域上线前向服务商核实备案、域名及接入合规要求；按实际部署地域确认适用要求。
 此阶段只检查网络与管理入口，不安装仓库模板。完成后进入 Linux 系统初始化。
 
 ## 3. 系统、站点账号、SSH 与防火墙
@@ -210,7 +312,7 @@ sudo ufw enable
 sudo ufw status numbered
 ```
 
-云安全组与 UFW 同时生效，3000/3306 不开放；检查 IPv6 规则，避免额外宽泛规则抵消限制。成功标准：新 SSH 会话可用，默认路由、DNS、时间同步正确。
+云安全组与 UFW 同时生效，各站 APP_PORT 和 3306 不开放；检查 IPv6 规则，避免额外宽泛规则抵消限制。成功标准：新 SSH 会话可用，默认路由、DNS、时间同步正确。
 
 ## 4. 安装 Node.js（无需 Git 仓库）
 
@@ -399,7 +501,8 @@ runtime:check 使用 Node 内置能力，不要求先 npm ci。已有 clone 时�
 SOURCE_REPO="$BASE/app"
 PKG="$BASE/deploy-tools"
 cd "$SOURCE_REPO"
-bash ops/render-site.sh "$SITE" "$PKG"
+APP_PORT="$APP_PORT" PREVIEW_PORT="$PREVIEW_PORT" BACKUP_TIME="$BACKUP_TIME" \
+  bash ops/render-site.sh "$SITE" "$PKG"
 install -d -m 0750 "$BASE"/{releases,shared,media,media/uploads,.data,search,scripts,logs}
 install -d -m 0700 "$BASE"/{config,backups}
 install -m 0750 "$PKG"/scripts/*.sh "$BASE/scripts/"
@@ -560,6 +663,8 @@ KEY="/etc/nginx/ssl/$SITE/$DOMAIN-key.pem"
 
 ### 11.2 公网证书（公网部署执行）
 
+**同机已有站点时，使用第 1.2 节的临时 HTTP vhost + webroot 流程；不执行本节的 stop nginx / standalone 命令。** 以下 standalone 只适用于空白服务器。
+
 不要使用 mkcert。先确认公网 DNS A（及已实际可用的 AAAA）以及安全组 80/443 通畅。按 https://certbot.eff.org/instructions 核对目标 Ubuntu 支持的安装方式。下文统一采用 snap 版 Certbot；若已装 apt 版，先按官方说明处理，不能混装。空白服务器先补齐 snapd，再等待初始化完成并安装 Certbot：
 
 ```bash
@@ -585,6 +690,8 @@ KEY="/etc/letsencrypt/live/$DOMAIN/privkey.pem"
 
 dry-run 使用测试 CA 检查挑战，不保存正式证书；测试失败先排查 DNS、安全组和端口，不反复消耗正式签发额度。任一步失败停止后续操作。正式续期改用下文 webroot，避免每次停 Nginx；需支持 reconfigure 的 Certbot。80 无法公开时不能照抄 HTTP-01，改按所用 DNS 提供商的官方插件流程设置 DNS-01，API token 仅 root 可读。[Certbot 安装说明](https://certbot.eff.org/instructions?ws=nginx&os=snap)、[HTTP-01 条件](https://letsencrypt.org/docs/challenge-types/)供核对。
 ### 11.3 安装最终 Nginx 配置（两环境共用）
+
+同机新增站点遵守第 1.2 节：只安装本站文件，已有本站链接不重复创建，不删除已有 default，不执行 restart，nginx -t 通过后 reload 并逐站验证。下方首次接管默认站点的操作只适用于空白服务器。
 
 当前会话应已定义 SITE、BASE、PKG、DOMAIN、WWW、LISTEN、CERT、KEY。PKG 指向 BASE/deploy-tools。
 
@@ -633,8 +740,9 @@ curl.exe --noproxy "*" --ssl-revoke-best-effort -f -sS -o NUL -w "HTTP %{http_co
 
 ```powershell
 $vmIp = '192.168.1.50' # 实际桥接地址
-curl.exe --noproxy "*" -f -sS -o NUL -w "IP HTTP %{http_code}\n" "http://$vmIp/en"
-curl.exe --noproxy "*" -sS -o NUL -w "IP admin %{http_code}\n" "http://$vmIp/admin"
+$previewPort = 80 # 本站 PREVIEW_PORT；例如第二站改为 8082
+curl.exe --noproxy "*" -f -sS -o NUL -w "IP HTTP %{http_code}\n" "http://${vmIp}:$previewPort/en"
+curl.exe --noproxy "*" -sS -o NUL -w "IP admin %{http_code}\n" "http://${vmIp}:$previewPort/admin"
 ```
 
 前者应为 200，后者应为 403。其他设备使用 HTTP IP 是预览入口，不作为受信任 HTTPS 或后台登录的替代。
@@ -715,7 +823,7 @@ sudo journalctl -u "${SITE}-backup.service" -n 80 --no-pager
 
 核对本次备份和清理均成功后，再执行 `sudo systemctl enable --now "${SITE}-backup.timer"`；若失败，保持 timer 停止，先排错，或重新安装 backup-only.service 并按上面的首次启用流程恢复仅备份任务。
 
-Timer 每日北京时间 03:00，错过后补执行一次，锁忙退出不重试，备份停机；请按业务窗口调整。脚本以部署账号运行，新增免密码授权只允许 start/stop 应用。公网运行账号已在第 10.1 节分离；部署账号仍为交互管理员，须保护其 SSH 与备份凭据。
+Timer 默认每日北京时间 03:00，自定义 BACKUP_TIME 则采用生成时的时间；错过后补执行一次，锁忙退出不重试，备份停机；请按业务窗口调整。脚本以部署账号运行，新增免密码授权只允许 start/stop 应用。公网运行账号已在第 10.1 节分离；部署账号仍为交互管理员，须保护其 SSH 与备份凭据。
 
 
 ### 12.2 日志与容量
@@ -932,7 +1040,7 @@ sudo systemctl reset-failed "${SITE}-alert-review.service"
 
 | 阶段 | 成功标准 | 失败后 |
 | --- | --- | --- |
-| 网络 | SSH 管理入口可用；3000/3306 仅回环；安全组/UFW 符合环境分支 | 保留控制台，不继续关闭认证或改路由 |
+| 网络 | SSH 管理入口可用；各站 APP_PORT 和 3306 仅回环；安全组/UFW 符合环境分支 | 保留控制台，不继续关闭认证或改路由 |
 | 运行环境 | runtime:check 通过、MySQL 连接/字符集/账号授权正确 | 停止构建或初始化，修复版本/依赖 |
 | 初装 | current、release-info、进程 cwd 一致；DB 就绪；应用/Nginx/MySQL active | 按首次发布阶段续做，不删库 |
 | HTTPS | 真实客户端验证证书/SAN/跳转、后台 Cookie/Origin、代理来源头 | 查 DNS/证书/代理，不关闭校验 |

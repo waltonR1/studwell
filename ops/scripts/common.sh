@@ -10,7 +10,9 @@ APP_USER=${APP_USER:-$(id -un)}
 [[ "$DATABASE" =~ ^[a-zA-Z0-9_]+$ ]]
 HEALTH_PATH=${HEALTH_PATH:-/en}
 [[ "$HEALTH_PATH" == /* && "$HEALTH_PATH" != //* && "$HEALTH_PATH" != *$'\n'* ]]
-HEALTH_URL="http://127.0.0.1:3000$HEALTH_PATH"
+APP_PORT=${APP_PORT:-3000}
+[[ "$APP_PORT" =~ ^[1-9][0-9]{0,4}$ && "$APP_PORT" -ge 1024 && "$APP_PORT" -le 65535 && "$APP_PORT" != 3306 ]]
+HEALTH_URL="http://127.0.0.1:$APP_PORT$HEALTH_PATH"
 lock() {
   if [[ ${STUDWELL_DEPLOY_LOCK_HELD:-0} == 1 ]]; then
     [[ /proc/$$/fd/8 -ef "$BASE/.maintenance.lock" ]] || { echo 'Invalid inherited lock'; exit 1; }

@@ -6,11 +6,15 @@
 
 在 Linux 仓库根目录执行 `bash ops/render-site.sh acme /srv/acme/deploy-tools`，生成改名后的工具和文件名；已有目标目录会拒绝覆盖。先按指南创建用户与 /srv/acme，并用相应账号执行。后续安装只使用该副本。
 
+同机多站先按部署指南第 1.1–1.3 节分配资源。生成时可用 `APP_PORT=3002 PREVIEW_PORT=8082 BACKUP_TIME=03:30:00 bash ops/render-site.sh acme /srv/acme/deploy-tools`；默认 3000 / 80 / 03:00:00。参数同步到运行配置、维护健康检查、Nginx 和备份 timer，域名入口仍共享 80/443，MySQL 仍共享回环 3306。每站配置独立账号、库、凭据、目录、证书、备份与外部监测，公网不开放 IP 预览。
+
+`bash ops/tests/render-site.sh` 验证默认参数、多站端口/备份时间和无效输入，不启动服务或连接数据库；原有隔离运维测试仍执行 `bash ops/tests/run.sh`。
+
 | 目录 | 内容 |
 | --- | --- |
 | scripts | 发布、带迁移发布、回滚、备份、清理、状态检查及内部 helper |
-| systemd | 应用、MySQL、定时备份、加密上传、巡检和故障通知；默认使用 backup-only，验证后再启用自动清理 |
-| templates | 配置样例、Nginx、SSH、证书续期 hook、restic、SMTP 告警和日志容量模板 |
+| systemd | 应用、MySQL、定时备份；默认使用 backup-only，验证后再启用自动清理 |
+| templates | 配置样例、Nginx、SSH、证书续期 hook 和日志容量模板 |
 | tests | Linux 模拟服务控制测试及单独实例的真实恢复演练；不在生产主机运行恢复演练 |
 
 `*.example`、含 `@...@` 的模板不能直接运行；先填写参数。应用与备份配置放服务器 `/srv/studwell/config`；root 通知和巡检配置放 `/etc/站点名`；生成的站点工具位于 Linux 的独立目录，安装后统一使用 `PKG="$BASE/deploy-tools"`。不在模板中填写密码、私钥、Token 或真实连接串。
