@@ -513,6 +513,38 @@ render-site.sh 同时替换内容和文件名，不修改原仓库，不修改�
 
 如需 SSH 加固，现在才有模板可用。确认第二终端密钥登录与 sudo 后，将 `$PKG/templates/sshd-hardening.conf.example` 安装为 `/etc/ssh/sshd_config.d/00-${SITE}-hardening.conf`，执行 sshd -t、sshd -T 检查实际配置，再 reload 实际 ssh 服务或 socket。保留控制台与旧连接。
 
+### 7.1 example 中的 studwell 在哪一步替换
+
+三个仓库的 ops 源模板统一保留 `studwell`，这是部署标识占位示例。第 7 节在 Linux 拉取仓库后调用 `ops/render-site.sh`，第一个参数 SITE 决定替换结果，第二个参数 PKG 决定生成目录；不是 Nuxt 启动时替换，也不需要在 Windows 手工改整个仓库。
+
+例如新建 pana 站点，在本站仓库根目录执行以下命令（同机端口按规划填写；已生成的运行目录不要重复执行）：
+
+```bash
+APP_PORT=3002 PREVIEW_PORT=8082 BACKUP_TIME=03:30:00 \
+  bash ops/render-site.sh pana /srv/pana/deploy-tools
+```
+
+脚本复制 ops 下的 scripts、systemd、templates、tests 到输出目录，再替换副本中的小写 `studwell` 和全大写 `STUDWELL`，同时修改包含小写标识的文件名。原仓库不变；混合大小写的显示名称 Studwell、应用源码和网站内容不在自动改名范围。
+
+| 源模板示例 | SITE=pana 时的生成结果 |
+| --- | --- |
+| /srv/studwell | /srv/pana |
+| studwell_app / studwell_staging | pana_app / pana_staging |
+| studwell.service / studwell-backup.timer | pana.service / pana-backup.timer |
+| STUDWELL_DEPLOY_LOCK_HELD | PANA_DEPLOY_LOCK_HELD |
+| runtime.env.example | 文件名不变，内容中的站点标识改为 pana |
+
+`.example` 扩展名会保留，生成后仍是模板。第 9 节的 install 命令才把 `$PKG/templates/runtime.env.example` 复制为 `$BASE/config/runtime.env`，其余配置同理；后续统一使用生成的 PKG，不直接安装原仓库的 ops/templates。
+
+生成器只做站点标识与 APP_PORT、PREVIEW_PORT、BACKUP_TIME 的配置生成，不创建 Linux/DB 账号，不生成业务密码或证书，也不根据 MODE、DOMAIN、REPO_PATH 自动完成正式部署。以下仍按后续章节填写：
+
+- `REPLACE_*`：数据库密码、SMTP 授权码等真实值，填入服务器私有配置，不回写源模板。
+- 生产数据库：生成后仍默认 `${SITE}_staging`，第 8–9 节把 SQL 和四份配置统一改为实际 `${SITE}_production`。
+- 正式域名：runtime.env 的 NUXT_ADMIN_ORIGIN 改为真实 HTTPS Origin；第 11 节再替换 Nginx 的 @DOMAIN@、@WWW@、@CERT@、@KEY@、@LISTEN@。
+- 仓库与分支：第 6 节使用实际 REPO_PATH，第 9 节 maintenance.env 的 BRANCH 与部署分支一致。
+
+已运行站点更新工具时，先在新审核目录生成并比较，再按运维指南保留配置与回退副本安装；不删除正在使用的 deploy-tools 来绕过“目录已存在”保护，也不对整个项目全局替换 studwell。
+
 ## 8. 创建应用数据库与受限账号
 
 按 MODE 核对 SQL 和四份配置中的库名：staging 用 `${SITE}_staging`，production 用 `${SITE}_production`。模板默认 staging，生产在创建库和账号前就要统一改好，不能只改 runtime.env。maintenance.env 的 BRANCH 与第 1 节保持一致，HEALTH_PATH 指向启用且直接返回 200 的页面。runtime.env 的 NUXT_ADMIN_ORIGIN 必须是 `https://$DOMAIN`。
@@ -566,6 +598,63 @@ stat -c '%a %U %n' $BASE/config/*
 
 
 账号与口令、库目标及文件权限全部核对后，再进行首次发布。
+
+### 9.1 先区分应用邮件与运维告警
+
+两套邮件配置相互独立；填写其中一套不会自动启用另一套。
+
+| 项目 | 应用咨询邮件 | 运维故障告警 |
+| --- | --- | --- |
+| 用途 | 新咨询转发、后台邮件回复、分派通知 | 服务失败、备份失败、容量或证书巡检失败 |
+| 发送程序 | 应用内 Nodemailer 邮件队列 | 独立 msmtp + systemd 告警单元 |
+| 认证配置 | /srv/$SITE/config/runtime.env 的 NUXT_INQUIRY_SMTP_URL | /etc/$SITE/alert.msmtprc |
+| 发件/收件配置 | 后台“咨询设置”中的统一发件地址、默认转发邮箱、回信与路由设置 | /etc/$SITE/alert.env 的 ALERT_FROM / ALERT_TO；msmtprc 的 from 与 ALERT_FROM 一致 |
+| 权限 | runtime.env 为部署账号所有、0600，由 systemd 注入运行进程 | 两个告警配置均 root:root、0600 |
+| 启用步骤 | 本节填写传输，再配置后台功能并验证收件 | 第 12.4 节安装、填真实 SMTP、验证收件后启用告警链路 |
+
+多站点分别配置自己的文件和负责人；即使服务商允许共用发信账号，也必须分别核对获准的发件身份与收件地址，防止站点邮件或故障通知发错团队。运维告警独立于应用及其数据库，但整机断网仍需外部监测发现。
+
+### 9.2 可选应用 SMTP 怎么填写
+
+暂时不启用外部咨询邮件时，保留空值，不填示例服务器或虚假密码：
+
+```bash
+NUXT_INQUIRY_SMTP_URL=
+```
+
+启用前，从邮箱服务商取得 SMTP 主机名、端口、登录账号以及 SMTP 授权码/应用专用密码。当前项目使用用户名与密码型认证；服务商要求授权码时使用授权码，不填网页登录密码，也不把 OAuth-only 登录当成同一种配置。
+
+编辑本站 `$BASE/config/runtime.env`，按服务商要求选择下面一种；示例中的账号、ENCODED_AUTH_CODE 和主机都要替换，只保留一条配置：
+
+```bash
+# 465：建立连接时直接使用 TLS。
+NUXT_INQUIRY_SMTP_URL='smtps://mail%40example.com:ENCODED_AUTH_CODE@smtp.example.com:465'
+```
+
+```bash
+# 587：连接后强制通过 STARTTLS 升级加密。
+NUXT_INQUIRY_SMTP_URL='smtp://mail%40example.com:ENCODED_AUTH_CODE@smtp.example.com:587'
+```
+
+`mail%40example.com` 是登录账号 mail@example.com 的 URL 编码形式；ENCODED_AUTH_CODE 是单独编码后的授权码。只编码账号与授权码，不编码整条 URL。比如示例授权码 `abc@12#` 编码为 `abc%4012%23`；@ → %40、# → %23、: → %3A、/ → %2F、? → %3F、% → %25、& → %26、+ → %2B，空格、引号等也需编码。使用本地 URL 编码工具处理实际值；保持外层单引号和 LF，不把密码写进 shell 命令历史或提交到仓库。
+
+当前应用要求 smtp:// 或 smtps://、非空账号/密码及有效端口；不接受查询参数、#片段或额外路径，因此不要追加 `?secure=true`、`?pool=true` 等参数。无效配置会被视为传输未配置，不能以“服务仍 active”判断发信已启用。smtp:// 在本项目中强制 STARTTLS，不提供降级明文或关闭证书校验的填写方式。协议与端口含义见 [Nodemailer SMTP 说明](https://nodemailer.com/smtp)。
+
+SMTP URL 只配置登录和传输，不包含业务邮件的 From、To 或 Reply-To。应用安装后登录后台“咨询设置”，填写：
+
+- **统一发件地址**：例如 mail@example.com，使用 SMTP 账号获准发送的邮箱身份。
+- **默认转发邮箱**：团队接收新咨询的邮箱；如按咨询类型分流，再填写各类型的团队邮箱。
+- **统一回信邮箱（也作兜底）**：接收客户回信的工作邮箱；按需选择类型团队或负责人回信路由。
+- 按实际需要启用“自动转发新咨询”“允许从后台直接回复”“分派或转派时提醒新负责人”；只填写 SMTP 不会替你打开这些开关，后台操作还受角色权限控制。
+
+首次部署在第 10 节启动时读取配置。已经运行的站点修改 runtime.env 后，只重启本站应用，不需要重建、重新初始化数据库或重启其他站点：
+
+```bash
+chmod 0600 "$BASE/config/runtime.env"
+sudo systemctl restart "${SITE}.service"
+```
+
+完成第 11 节 HTTPS 后，用自己控制的测试邮箱验证已启用的咨询转发/后台回复功能，检查后台邮件记录和实际收件；SMTP 接受或记录 sent 不等于最终进入收件箱。queued/sending 不是完成，failed 按服务商错误排查，uncertain 先核对邮箱及服务商记录再决定是否人工重试，避免重复投递。若站点联系表单尚为演示表单，要先确认已经接入咨询提交接口，不能仅点前台提交按钮就认定触发了邮件。SMTP 只负责发送，不会替项目接入邮箱收信同步。
 
 ## 10. 安装应用服务并首次发布
 
@@ -975,6 +1064,29 @@ sudoedit "/etc/$SITE/alert.env" "/etc/$SITE/alert.msmtprc"
 ```
 
 alert.env 填裸邮箱地址，不含显示名；alert.msmtprc 填供应商的 host、user、password/应用专用口令、from，发件地址须与 alert.env 相同。默认 587 + STARTTLS 并校验服务器证书；供应商要求 465 时设 port 465、tls_starttls off，仍保持 tls on。不要以关闭 TLS 处理连通性问题。凭据只保存在 root 0600 配置中。
+
+**这是运维告警 SMTP，不读取第 9.2 节的 NUXT_INQUIRY_SMTP_URL。** 在 alert.env 中填写 ALERT_FROM（告警发件地址）和 ALERT_TO（负责人收件地址），保留生成器已填好的 SMTP_CONFIG 绝对路径；例如 SITE=pana 对应 /etc/pana/alert.msmtprc。该收件人由服务器配置决定，不使用后台咨询设置的默认转发邮箱。
+
+下面是 alert.msmtprc 的 587 填写样例，服务器、账号及授权码都须替换，from 必须与 ALERT_FROM 一致且为服务商允许的发件身份：
+
+```text
+defaults
+auth on
+tls on
+tls_starttls on
+tls_trust_file /etc/ssl/certs/ca-certificates.crt
+timeout 15
+account default
+host smtp.example.com
+port 587
+from alerts@example.com
+user alerts@example.com
+password REPLACE_SMTP_AUTH_CODE
+```
+
+服务商要求 465 时，只将 port 改为 465、tls_starttls 改为 off，仍保持 tls on。这里 user/password 填原始账号与授权码，不做 URL 编码，也不填 smtp:// 或 smtps:// 整条 URL；与应用 SMTP URL 的编码方式不同。复杂字符的引号按 msmtp 配置语法处理。应用发信账号与告警账号可分别申请和轮换；不要因为网站邮件可用就省略告警收件验证。
+
+msmtp 在每次通知时读取这套文件，修改 SMTP 凭据或 ALERT_TO 无需重启网站；若同时修改 systemd 单元，才执行 daemon-reload。继续下面的 AppArmor 授权和手动告警测试，确认负责人实际收到后再启用后续 OnFailure/巡检链路。维护管理员发出测试告警也应使用自己的受控收件地址。
 
 Ubuntu 安装时如询问 msmtp AppArmor，保持启用。若 `/etc/apparmor.d/usr.bin.msmtp` 存在，需要在其 local 规则中授权该站点的配置文件，然后重新加载；不禁用 AppArmor：
 

@@ -1,3 +1,4 @@
+# Operational SMTP: use raw credentials here, not URL-encoded values.
 defaults
 auth on
 tls on

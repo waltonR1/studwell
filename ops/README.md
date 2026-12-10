@@ -10,6 +10,8 @@
 
 `bash ops/tests/render-site.sh` 验证默认参数、多站端口/备份时间和无效输入，不启动服务或连接数据库；原有隔离运维测试仍执行 `bash ops/tests/run.sh`。
 
+源模板中的 studwell 在 Linux 调用生成器时替换，.example 扩展名保留到安装配置步骤；替换范围和仍需填写的值见部署指南第 7.1 节。应用咨询 SMTP 填服务器 runtime.env 的 NUXT_INQUIRY_SMTP_URL（URL 编码），运维告警填 root 管理的 alert.env / alert.msmtprc（原始账号与授权码）；两者独立，具体填写及验证见第 9.1–9.2、12.4 节。
+
 | 目录 | 内容 |
 | --- | --- |
 | scripts | 发布、带迁移发布、回滚、备份、清理、状态检查及内部 helper |
