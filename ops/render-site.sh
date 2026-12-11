@@ -39,4 +39,5 @@ sed -i "s/03:00:00 Asia\/Shanghai/$backup_time Asia\/Shanghai/" "$out/systemd/$s
 for file in "$out"/scripts/*.sh "$out"/tests/*.sh "$out/templates/certbot-deploy-hook.sh"; do
   bash -n "$file"
 done
+bash -n "$out/templates/$site-preview-ip-dispatcher"
 echo "Deployment files generated: $out"

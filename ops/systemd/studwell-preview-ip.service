@@ -1,0 +1,11 @@
+[Unit]
+Description=STUDWELL Additional LAN Preview IPv4 Address
+Wants=network-online.target
+After=network-online.target
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/studwell/ensure-preview-ip.sh
+RemainAfterExit=yes
+TimeoutStartSec=15s
+[Install]
+WantedBy=multi-user.target

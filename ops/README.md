@@ -12,6 +12,10 @@
 
 源模板中的 studwell 在 Linux 调用生成器时替换，.example 扩展名保留到安装配置步骤；替换范围和仍需填写的值见部署指南第 7.1 节。应用咨询 SMTP 填服务器 runtime.env 的 NUXT_INQUIRY_SMTP_URL（URL 编码），运维告警填 root 管理的 alert.env / alert.msmtprc（原始账号与授权码）；两者独立，具体填写及验证见第 9.1–9.2、12.4 节。
 
+单网卡多 IP 是可选局域网预览分支，执行顺序见第 1.4、11.5 节。附加地址使用 root 所有的 ensure-preview-ip.sh、preview-ip.env、preview-ip 服务和 NetworkManager dispatcher；Nginx 通过 IP 字面值 server_name 分流，域名 HTTPS 和旧端口可保留。源模板不含实际服务器地址，应先替换通用示例；不修改主连接的地址获取方式、DNS 或默认网关。
+
+`sudo bash ops/tests/preview-ip.sh` 在隔离目录中用 mock 检查地址添加、冲突、权限、掩码及并发；root 只用于配置文件属主检查，不执行真实网卡操作。普通发布测试仍无需 root。root 程序应审查后安装到 /usr/local/libexec/站点名，不从仓库或 /srv 的可写目录作为长期 root 服务运行。
+
 | 目录 | 内容 |
 | --- | --- |
 | scripts | 发布、带迁移发布、回滚、备份、清理、状态检查及内部 helper |

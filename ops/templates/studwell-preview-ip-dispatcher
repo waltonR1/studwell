@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+case ${2:-} in up|dhcp4-change|reapply) ;; *) exit 0 ;; esac
+config=/etc/studwell/preview-ip.env
+[[ -f "$config" && $(stat -c '%u:%a' "$config") == 0:600 ]] || exit 1
+source "$config"
+[[ ${1:-} == "$INTERFACE" ]] || exit 0
+exec /usr/local/libexec/studwell/ensure-preview-ip.sh

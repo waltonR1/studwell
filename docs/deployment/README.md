@@ -69,7 +69,7 @@ REPO_PATH 必须填写真实仓库，不含末尾 .git。DOMAIN 与站点标识�
 
 **端口分三类，不要全部改成同一个数字。** 各 Node/Worker 使用不同 APP_PORT，始终绑定 127.0.0.1；所有站点的 Nginx 域名入口共用 80/443，通过 server_name 和 HTTPS SNI 分流（[Nginx 说明](https://nginx.org/en/docs/http/server_names.html)），不需要让用户在 HTTPS 地址后加应用端口。共享一套 MySQL 时，所有站点都连接回环 3306，通过库名与受限账号区分，不为每个数据库再装一个 MySQL。
 
-同一 IP 的 `http://IP/` 无法判断用户要哪个站点。本地预览因此使用不同 PREVIEW_PORT：第一站 `http://VM_IP/en`，后续站 `http://VM_IP:8081/en`、`http://VM_IP:8082/en`。每个监听地址与端口只能有一个 default_server；模板仅改变 IP 预览的监听端口，域名 HTTP 仍共用 80。IP 后台依然返回 403；后台走各自 HTTPS 域名。公网模板不提供 IP 预览入口，不开放 8081/8082。
+同一 IP 的 `http://IP/` 无法判断用户要哪个站点。本地预览默认使用不同 PREVIEW_PORT：第一站 `http://VM_IP/en`，后续站 `http://VM_IP:8081/en`、`http://VM_IP:8082/en`。若希望每站都使用不带端口号的 IP 地址，可在完成基础部署后选择第 1.4、11.5 节的单网卡多 IP 分支。每个监听地址与端口只能有一个 default_server；普通模板仅改变 IP 预览端口，域名 HTTP 仍共用 80。IP 后台依然返回 403；后台走各自 HTTPS 域名。公网模板不提供 IP 预览入口，不开放 8081/8082。
 
 **各站独立，共享服务只安装一次。** 每个站点使用独立 Git 仓库/只读 Deploy Key、Linux 账号、配置、release、媒体、搜索、DB 账号、证书、Nginx 文件和日志前缀。每个 DB 用户只授予本库 `站点名_环境.*` 权限，不授予 `*.*` 或其他站点；用户名按 SITE 唯一，不能用一套运行凭据连接所有库。同一项目的 staging 与 production 若同机部署，也需不同 SITE，例如 acmestg 与 acmeprod。
 
@@ -147,6 +147,16 @@ Node APP_PORT 和 MySQL 3306 均不开放给局域网或公网。云安全组只
 每站按第 12.4 节安装独立 monitor/alert 配置，HTTP 探针 URL 必须是本站域名，CHECK_UNITS、BACKUP_ROOT、OFFSITE_STAMP 都指向本站；监测端保持各自负责人和外部告警。监测模板的磁盘阈值反映同一文件系统的总占用，应同时评估所有站的 releases、node_modules、媒体、备份、MySQL 和日志增长。资源不足时不要并行构建多个站，也不能仅以“当前能打开页面”判断生产容量足够。
 
 上线/新增站点后，从外部逐个验证：域名及 www 跳转、各自 Cookie/Origin 和后台权限、页面与媒体、应用进程 cwd/端口、跨库访问拒绝、各站备份及独立恢复。若安排整机重启，再逐站确认自动启动和 timer；验证新站时也要复查旧站，防止错误 vhost、共享服务改动或端口占用影响既有业务。
+
+### 1.4 可选：单网卡多 IP 的局域网预览
+
+如果只是不想在第二站地址后写端口，可以在同一张桥接网卡上增加一个 IPv4 地址，仍共用现有网关。通用示例：第一站使用 192.168.1.50，第二站使用已预留的 192.168.1.60，第三站另选不同的地址；这些仅为文档示例，不代表任何实际服务器，也不能直接当成空闲地址使用。
+
+该分支只改变公开页面的局域网 HTTP 入口：第二站可用 `http://附加IP/en`，原来的 `http://主IP:预览端口/en` 可保留兼容；Node APP_PORT、数据库、HTTPS 域名、运行账号与备份依然按站点区分。增加 IP 不会自动创建 DNS/hosts 记录，也不会让其他设备自动信任证书。
+
+执行顺序：先按第 1.1–1.3、2–11.3 节完成各站的标准部署和访问检查，再按第 11.5 节增加附加地址，最后完成第 12–13 节的备份与验收。已有正常运行的站点可直接进入第 11.5 节，不重复建库或首次发布。
+
+第 11.5 节适用于 NetworkManager 管理的 Ubuntu 局域网服务器/VM：保留主连接的 DHCP、DNS 和默认网关，用独立 root 服务与 NetworkManager dispatcher 添加附加 IP。不要盲目把 DHCP 和静态附加地址混写进主连接；网络管理器可能一直等待就绪，导致依赖 network-online.target 的 Nginx 延迟启动。使用 networkd 或其他网络管理器时，不直接套用该 dispatcher 分支。公网云服务器的额外 IP 还需由云平台分配并允许使用，不能自行挑地址套用本地方案。
 
 ## 2. 准备服务器和网络（选择一个分支）
 
@@ -862,6 +872,151 @@ systemctl list-timers --all --no-pager | grep -i certbot
 ```
 
 dry-run 不一定执行 deploy hook，因此先独立验证 hook。检查域名能通过 HTTP 读取 webroot challenge 文件；不能只凭 timer 存在判断成功。续期失败保留错误与当前证书，不删除证书目录。完成后继续第 12、13 节。
+
+### 11.5 本地可选：单网卡多 IP，让各站都通过 IP 的 80 端口访问
+
+本节用于已经按第 11.3 节正常运行的多个站点，且网卡由 NetworkManager 管理。以下均是通用示例，必须替换地址、网卡和 SITE；不用于自动选取公网 IP，也不是改名或首次发布命令。网络由 networkd 管理时，不安装本节的 NetworkManager dispatcher。
+
+**第一步，规划地址与检查前提。** 主站继续用原主 IP，给后续站点各分配一个不同的附加 IP。优先使用网络管理员预留、或位于已确认 DHCP 地址池之外的地址，同时确认主 IP 的长期稳定性。没有 DHCP 范围/预留信息时，只能在明确接受临时试用的前提下探测并试用，不能把“暂时不回应”当成永久无冲突。
+
+在需要附加 IP 的站点部署账号中，沿用 SITE、BASE、PKG，并填写规划值。原主连接应已正常，不改变其 DHCP/静态地址获取方式、DNS、网关或 MTU，不增加第二条默认路由。若之前已把静态附加地址混进主连接并造成异常，先从自己的变更前备份恢复主连接、确认网络正常，再执行本分支；不要删除不认识的已有地址。
+
+```bash
+INTERFACE=ens33              # 实际桥接网卡名
+PRIMARY_IP=192.168.1.50      # 现有主地址示例
+PREVIEW_IP=192.168.1.60      # 已预留给本站的附加地址示例
+PREFIX=24                   # 实际局域网前缀长度，本工具支持 1–30
+ip -br -4 addr
+ip -4 route
+nmcli device status
+sudo apt install --no-install-recommends iputils-arping
+sudo arping -D -I "$INTERFACE" -c 3 -w 5 "$PREVIEW_IP"
+```
+
+ARP DAD 有回应或退出非零时停止，不能配置这个地址。无回应只说明当前未发现冲突，不证明睡眠设备或将来的 DHCP 分配不会使用它。每个附加 IP 必须处于这张网卡直接连接的局域网，并使用实际掩码。新 IP 不需要新增网卡或网关。
+
+**第二步，备份并安装尚未启用的 root 配置。** 本节按首次添加编写；若下列文件已存在，先看运维指南核对已有配置，不覆盖或重复安装。模板必须已经通过第 7 节生成到 PKG。
+
+```bash
+for existing in "/etc/$SITE/preview-ip.env" "/usr/local/libexec/$SITE/ensure-preview-ip.sh" "/etc/systemd/system/${SITE}-preview-ip.service" "/etc/NetworkManager/dispatcher.d/90-${SITE}-preview-ip" "/etc/systemd/system/nginx.service.d/${SITE}-preview-ip.conf"; do
+  if sudo test -e "$existing" || sudo test -L "$existing"; then
+    echo "已有配置：$existing，停止并核对。" >&2
+    exit 1
+  fi
+done
+RECOVERY="/root/preview-ip-${SITE}-$(date +%Y%m%d-%H%M%S)"
+sudo install -d -o root -g root -m 0700 "$RECOVERY"
+sudo cp -a /etc/netplan "$RECOVERY/netplan-before"
+sudo cp -p "/etc/nginx/sites-available/$SITE" "$RECOVERY/nginx-before.conf"
+sudo install -d -o root -g root -m 0750 "/etc/$SITE"
+sudo install -d -o root -g root -m 0755 "/usr/local/libexec/$SITE" /etc/NetworkManager/dispatcher.d /etc/systemd/system/nginx.service.d
+sudo install -o root -g root -m 0600 "$PKG/templates/preview-ip.env.example" "/etc/$SITE/preview-ip.env"
+sudoedit "/etc/$SITE/preview-ip.env"
+```
+
+在 preview-ip.env 中填写与第一步完全一致的 INTERFACE、PRIMARY_IP、PREVIEW_IP、PREFIX。它不读取当前 shell 的变量，源模板的示例值不会替你变成实际网段。配置归 root 所有且为 0600，防止网络配置被部署/运行账号改写；不要把 root 单元指向 /srv/$SITE/scripts 下部署者可修改的程序。
+
+```bash
+sudo bash -c 'config=$1; shift; [[ $(stat -c "%u:%a" "$config") == 0:600 ]] || exit 1; source "$config"; [[ "$INTERFACE" == "$1" && "$PRIMARY_IP" == "$2" && "$PREVIEW_IP" == "$3" && "$PREFIX" == "$4" ]]' _ "/etc/$SITE/preview-ip.env" "$INTERFACE" "$PRIMARY_IP" "$PREVIEW_IP" "$PREFIX" || { echo '私有配置与本次规划不一致，停止。' >&2; exit 1; }
+```
+
+服务在 network-online.target 后确保附加 IP 存在；dispatcher 在本站网卡 up、dhcp4-change、reapply 时检查并补回丢失的地址。两者用同一把站点锁避免并发添加。helper 先检查已有地址，再做 ARP 冲突探测，发现冲突则失败退出；Nginx 使用 Wants/After 等待任务结束，不因可选附加地址失败而禁止其他站点启动。不要关闭 NetworkManager-wait-online 来掩盖主连接一直处于 getting IP configuration 的问题。
+
+dispatcher 的事件和文件权限要求见 [NetworkManager 官方说明](https://networkmanager.dev/docs/api/latest/NetworkManager-dispatcher.html)。
+
+**第三步，先准备自动回退，再启用地址。** 以下生成 root 所有的回退脚本，只撤销本节新建的文件和本站 Nginx 改动；Netplan 仅备份供排查，本节不修改它。记录 RECOVERY 路径和 ROLLBACK_UNIT；新会话应恢复原值，不重新生成一个空备份目录。
+
+```bash
+ROLLBACK_UNIT="${SITE}-preview-ip-rollback-$(date +%Y%m%d%H%M%S)"
+{
+  printf '#!/usr/bin/env bash\nset -Eeuo pipefail\n'
+  printf 'SITE=%q\nINTERFACE=%q\nPREVIEW_IP=%q\nPREFIX=%q\nRECOVERY=%q\nROLLBACK_UNIT=%q\n' "$SITE" "$INTERFACE" "$PREVIEW_IP" "$PREFIX" "$RECOVERY" "$ROLLBACK_UNIT"
+  cat <<'ROLLBACK'
+systemctl stop "${ROLLBACK_UNIT}.timer" 2>/dev/null || true
+rm -f "/etc/NetworkManager/dispatcher.d/90-${SITE}-preview-ip"
+systemctl disable --now "${SITE}-preview-ip.service" 2>/dev/null || true
+rm -f "/etc/systemd/system/${SITE}-preview-ip.service" "/etc/systemd/system/nginx.service.d/${SITE}-preview-ip.conf"
+systemctl daemon-reload
+owned="/run/${SITE}-preview-ip.owned"
+if [[ -f "$owned" ]]; then
+  read -r owner_interface owner_cidr < "$owned"
+  if [[ "$owner_interface" == "$INTERFACE" && "$owner_cidr" == "$PREVIEW_IP/$PREFIX" ]]; then
+    address_line=$(ip -o -4 addr show dev "$owner_interface" | awk -v cidr="$owner_cidr" '$4 == cidr')
+    if [[ " $address_line " == *' dynamic '* ]]; then
+      echo '目标地址现由 DHCP 管理，保留地址并人工核对。' >&2
+    else
+      ip addr del "$owner_cidr" dev "$owner_interface" 2>/dev/null || true
+      rm -f "$owned"
+    fi
+  fi
+fi
+rm -f "/usr/local/libexec/$SITE/ensure-preview-ip.sh" "/etc/$SITE/preview-ip.env"
+cp -p "$RECOVERY/nginx-before.conf" "/etc/nginx/sites-available/$SITE"
+nginx -t
+systemctl reload nginx
+ROLLBACK
+} | sudo tee "$RECOVERY/rollback.sh" >/dev/null
+sudo chmod 0700 "$RECOVERY/rollback.sh"
+sudo bash -n "$RECOVERY/rollback.sh"
+sudo systemd-run --unit="$ROLLBACK_UNIT" --on-active=5min /usr/bin/bash "$RECOVERY/rollback.sh"
+sudo install -o root -g root -m 0755 "$PKG/scripts/ensure-preview-ip.sh" "/usr/local/libexec/$SITE/ensure-preview-ip.sh"
+sudo install -o root -g root -m 0755 "$PKG/templates/${SITE}-preview-ip-dispatcher" "/etc/NetworkManager/dispatcher.d/90-${SITE}-preview-ip"
+sudo install -o root -g root -m 0644 "$PKG/systemd/${SITE}-preview-ip.service" "/etc/systemd/system/${SITE}-preview-ip.service"
+sudo install -o root -g root -m 0644 "$PKG/templates/nginx-${SITE}-preview-ip.conf" "/etc/systemd/system/nginx.service.d/${SITE}-preview-ip.conf"
+sudo systemd-analyze verify "/etc/systemd/system/${SITE}-preview-ip.service"
+sudo systemctl daemon-reload
+sudo systemctl enable --now "${SITE}-preview-ip.service"
+ip -br -4 addr show dev "$INTERFACE"
+ip -4 route
+```
+
+新地址应出现，主地址和原默认路由保持可用。失败、失联或未在五分钟内确认，回退任务会撤销本节安装；也可在保留的管理会话手动执行 `sudo bash "$RECOVERY/rollback.sh"`。回退只移除 helper 留下所有权标记且与本次配置相符、当前不由 DHCP 管理的地址，不擅自删除原已存在的手工地址；这类地址应由其原配置管理者处理。dispatcher 安装后的网络事件也可能先添加地址，因此任何失败均按回退流程处理，不直接删除整个 /etc/netplan。自动回退发生后停止当前安装/编辑，不再保存已经失效的候选配置，先核对恢复状态。
+
+**第四步，让 Nginx 按请求中的 IP 分流。** 在本站 `/etc/nginx/sites-available/$SITE` 的第一个“IP 预览”server 中，保留旧的预览端口，增加 `listen 80;`，并将这个 server 的 `server_name _;` 改为本站附加 IP。下面只展示需要修改的开头，不是完整配置；现有 /admin、/api/admin 的 403 规则、proxy_pass、代理头和上传限制全部保留。两站原有域名 server 继续共用通配地址的 80/443，不改它们的 server_name、证书或 HTTPS 跳转。
+
+```nginx
+server {
+    listen 8082 default_server;  # 本站原 PREVIEW_PORT，保留兼容
+    listen 80;                 # 不加第二个 default_server
+    server_name 192.168.1.60;   # 改为实际 PREVIEW_IP
+    # 后续现有 location / 及后台阻止规则保持原样……
+}
+```
+
+不要把这里写成 `listen 附加IP:80`，以免开机时地址尚未添加就发生绑定失败；本方案使用通配监听与 server_name 的 IP 字面值匹配。[Nginx 请求分流说明](https://nginx.org/en/docs/http/request_processing.html)。浏览器访问附加 IP 时会带上相应 Host，从而进入本站；这是 HTTP 路由，不是网卡级安全隔离。原主 IP 的 default_server 仍由第一站持有，不能给每站都添加 `listen 80 default_server`。
+
+```bash
+sudoedit "/etc/nginx/sites-available/$SITE"
+sudo nginx -t
+sudo systemctl reload nginx
+sudo ufw status verbose
+```
+
+已有“局域网来源 → 本网卡任意目标的 80/443”规则时，无需新增规则；若原规则限制了目的 IP，只按第 3.2 节原则增加 PREVIEW_IP 的 80，仍限定实际局域网来源。不要开放 Node APP_PORT 或 MySQL 3306，也不把预览入口开放到公网。先保留旧预览端口及对应防火墙规则作兼容入口，后续确认无需兼容时再单独收敛。
+
+**第五步，从外部验证、确认提交，再检查重启。** 在同一局域网的管理机浏览器或 curl 中，分别验证主站 `http://主IP/en`、新站 `http://附加IP/en`、旧 `http://主IP:预览端口/en`，应为各自正确内容；主/附加 IP 的后台预览都应返回 403。再验证各 HTTPS 域名、www 和 HTTP 域名跳转；这些域名仍可解析到原主 IP，无需因新增 IP 改 hosts 或重签证书。不要用 `https://附加IP` 代替正式域名的 TLS 验证。
+
+外部验证全部通过后，在原服务器会话中取消自动回退；未通过先执行回退，不继续重启：
+
+```bash
+sudo systemctl stop "${ROLLBACK_UNIT}.timer"
+systemctl is-active "${SITE}-preview-ip.service"
+systemctl is-enabled "${SITE}-preview-ip.service"
+```
+
+随后统一安排整机维护窗口，重启一次；这会短暂影响同机所有站点。重新连接后检查下列项目，并再次从外部验证全部网站。应看到网卡正常 connected、主/附加 IP 都在、NetworkManager-wait-online 的 Result=success、Nginx 与应用 active；若网络一直等待 IP 配置或 Nginx 仅在超时后启动，先排查网络依赖并回退，不把“等一分钟后能打开”当成正常验收。
+
+```bash
+ip -br -4 addr
+ip -4 route
+nmcli device status
+systemctl show NetworkManager-wait-online.service -p Result -p ExecMainStatus
+systemctl is-active nginx mysql "${SITE}.service" "${SITE}-preview-ip.service"
+"$BASE/scripts/status.sh"
+systemctl list-timers --all --no-pager --full
+```
+
+本方案不改变应用、数据库或备份配置。保留各站 timer 的启用状态与错峰时间，逐站验证；一个附加 IP 故障不应触发覆盖数据库或重装应用。不要仅因临时探测成功就声称地址已被永久预留，长期使用仍应完成网络侧的地址规划。
 
 ## 12. 定时备份、日志容量与告警
 
