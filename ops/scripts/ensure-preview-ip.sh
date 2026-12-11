@@ -29,6 +29,12 @@ done
 route=$(ip -4 route get "$PREVIEW_IP")
 [[ " $route " == *" dev $INTERFACE "* && " $route " != *' via '* && "$route" != broadcast\ * && "$route" != local\ * ]] || { echo 'Preview IP must be a directly connected unicast LAN address' >&2; exit 1; }
 arping -D -I "$INTERFACE" -c 3 -w 5 "$PREVIEW_IP"
-ip addr add "$PREVIEW_IP/$PREFIX" dev "$INTERFACE"
+suffix=studwell
+room=$((15 - ${#INTERFACE} - 1))
+if ((room > 0)); then
+  ip addr add "$PREVIEW_IP/$PREFIX" dev "$INTERFACE" label "$INTERFACE:${suffix:0:room}"
+else
+  ip addr add "$PREVIEW_IP/$PREFIX" dev "$INTERFACE"
+fi
 printf '%s %s\n' "$INTERFACE" "$PREVIEW_IP/$PREFIX" > /run/studwell-preview-ip.owned
 echo '[SUCCESS] Additional LAN preview address present'

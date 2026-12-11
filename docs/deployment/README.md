@@ -920,7 +920,7 @@ sudoedit "/etc/$SITE/preview-ip.env"
 sudo bash -c 'config=$1; shift; [[ $(stat -c "%u:%a" "$config") == 0:600 ]] || exit 1; source "$config"; [[ "$INTERFACE" == "$1" && "$PRIMARY_IP" == "$2" && "$PREVIEW_IP" == "$3" && "$PREFIX" == "$4" ]]' _ "/etc/$SITE/preview-ip.env" "$INTERFACE" "$PRIMARY_IP" "$PREVIEW_IP" "$PREFIX" || { echo '私有配置与本次规划不一致，停止。' >&2; exit 1; }
 ```
 
-服务在 network-online.target 后确保附加 IP 存在；dispatcher 在本站网卡 up、dhcp4-change、reapply 时检查并补回丢失的地址。两者用同一把站点锁避免并发添加。helper 先检查已有地址，再做 ARP 冲突探测，发现冲突则失败退出；Nginx 使用 Wants/After 等待任务结束，不因可选附加地址失败而禁止其他站点启动。不要关闭 NetworkManager-wait-online 来掩盖主连接一直处于 getting IP configuration 的问题。
+服务在 network-online.target 后确保附加 IP 存在；dispatcher 在本站网卡 up、dhcp4-change、reapply 时检查 NetworkManager 状态，仅在 GENERAL.STATE 为 100（已连接）时补回丢失的地址；初次 DHCP 通知发生在连接完成前时直接跳过，由后续 up 事件或服务处理。helper 添加地址时使用长度受限的接口别名标签。两者用同一把站点锁避免并发添加。helper 先检查已有地址，再做 ARP 冲突探测，发现冲突则失败退出；Nginx 使用 Wants/After 等待任务结束，不因可选附加地址失败而禁止其他站点启动。不要关闭 NetworkManager-wait-online 来掩盖主连接一直处于 getting IP configuration 的问题。
 
 dispatcher 的事件和文件权限要求见 [NetworkManager 官方说明](https://networkmanager.dev/docs/api/latest/NetworkManager-dispatcher.html)。
 

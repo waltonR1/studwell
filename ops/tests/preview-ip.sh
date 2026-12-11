@@ -12,7 +12,7 @@ set -eu
 case "$*" in
  '-o -4 addr show dev test0') cat "$PREVIEW_CASE/addresses" ;;
  '-4 route get 192.168.1.60') cat "$PREVIEW_CASE/route" ;;
- 'addr add 192.168.1.60/24 dev test0')
+ 'addr add 192.168.1.60/24 dev test0 label test0:studwell')
    echo add >> "$PREVIEW_CASE/actions"
    echo '2: test0 inet 192.168.1.60/24 scope global test0' >> "$PREVIEW_CASE/addresses" ;;
  *) echo 'Unexpected mock IP operation' >&2; exit 2 ;;
@@ -97,8 +97,13 @@ cat > "$root/bin/record-dispatch" <<'MOCK'
 #!/usr/bin/env bash
 echo called >> "$PREVIEW_CASE/dispatch"
 MOCK
-chmod 0755 "$root/bin/record-dispatch"
+cat > "$root/bin/nmcli" <<'MOCK'
+#!/usr/bin/env bash
+printf '%s\n' "${PREVIEW_NM_STATE:-100 (connected)}"
+MOCK
+chmod 0755 "$root/bin/record-dispatch" "$root/bin/nmcli"
 sed -e "s|/etc/studwell/preview-ip.env|$PREVIEW_CASE/config|g" \
+  -e "s|export PATH=.*|export PATH=$root/bin:/usr/sbin:/usr/bin:/sbin:/bin|" \
   -e "s|/usr/local/libexec/studwell/ensure-preview-ip.sh|$root/bin/record-dispatch|g" \
   "$OPS/templates/studwell-preview-ip-dispatcher" > "$PREVIEW_CASE/dispatcher"
 bash "$PREVIEW_CASE/dispatcher" test0 down
@@ -107,4 +112,9 @@ bash "$PREVIEW_CASE/dispatcher" other0 up
 for event in up dhcp4-change reapply; do bash "$PREVIEW_CASE/dispatcher" test0 "$event"; done
 [[ $(wc -l < "$PREVIEW_CASE/dispatch") == 3 ]]
 echo '[PASS] Dispatcher filters interface and handles supported events only'
+for event in dhcp4-change reapply up; do
+  PREVIEW_NM_STATE='70 (connecting)' bash "$PREVIEW_CASE/dispatcher" test0 "$event"
+done
+[[ $(wc -l < "$PREVIEW_CASE/dispatch") == 3 ]]
+echo '[PASS] Initial DHCP/reapply events cannot add an address before activation'
 echo '[SUCCESS] Preview IP isolated checks passed; no real network calls'
